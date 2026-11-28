@@ -1,4 +1,5 @@
 import { growthAt } from './life.js';
+import { createTankEditor } from './tank-editor.js';
 import { seaDescription } from './world.js';
 const $ = (id) => document.getElementById(id);
 export const homeEnvironment = (pet) => ({ ...pet, sea: seaDescription(pet.home.point) });
@@ -9,15 +10,18 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
     const pet = getState().pet;
     getOcean().setEnvironment(homeEnvironment({ ...pet, home: { ...pet.home, ...draft() } }));
   };
+  const editor = createTankEditor(preview);
   function draft() {
-    return Object.fromEntries(
-      ['sand', 'decor', 'light'].map((key) => [key, $('tank-' + key).value]),
-    );
+    return {
+      ...Object.fromEntries(['sand', 'decor', 'light'].map((key) => [key, $('tank-' + key).value])),
+      decorations: editor.value(),
+    };
   }
   $('edit-tank').onclick = () => {
     const pet = getState()?.pet;
     if (!pet) return;
     for (const key of ['sand', 'decor', 'light']) $('tank-' + key).value = pet.home[key];
+    editor.load(pet.home);
     $('tank-error').textContent = '';
     $('tank-dialog').showModal();
   };
@@ -26,6 +30,10 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
     getOcean().setEnvironment(homeEnvironment(getState().pet)),
   );
   $('tank-form').addEventListener('input', preview);
+  $('tank-decor').onchange = () => {
+    editor.load({ decor: $('tank-decor').value });
+    preview();
+  };
   $('tank-form').onsubmit = async (event) => {
     event.preventDefault();
     $('save-tank').disabled = true;

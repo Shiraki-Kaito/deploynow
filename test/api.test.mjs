@@ -106,10 +106,12 @@ test('水槽設定・引越し・帰宅を保存し、競合や不正入力で�
     decor: 'coral',
     light: 'moon',
     place: 'hawaii',
+    decorations: [{ id: 'placed-rock', type: 'rock', x: 1.25, z: -2, scale: 1.4, rotation: 125 }],
   });
   assert.equal(saved.status, 200);
   assert.equal(saved.data.pet.phase, 'returning');
   assert.equal(saved.data.pet.home.name, 'ハワイの海');
+  assert.equal(saved.data.pet.home.decorations[0].rotation, 125);
   assert.equal(saved.data.pet.createdAt, initial.createdAt);
   assert.equal((await owner.call('home', 'PATCH', { revision: 0, sand: 'gold' })).status, 409);
   assert.equal((await owner.call('home', 'PATCH', { revision: 1, light: 'invalid' })).status, 400);

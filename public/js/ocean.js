@@ -1,4 +1,5 @@
 import { createTank } from './tank.js';
+import { decorationsFor, swimTarget, clearDecorations } from './tank-layout.js';
 import { previewBounds } from './framing.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -233,6 +234,14 @@ export function createOcean(container, initialPet) {
       pet.species === 'jellyfish' ? 0.42 : 0.08 + variation * 0.07,
       0.85 - Math.max(0, pet.size - 1) * 0.65,
     );
+    if (environment?.home) {
+      const safe = clearDecorations(
+        greetingTarget,
+        decorationsFor(environment.home),
+        0.35 * visualSize(),
+      );
+      greetingTarget.set(safe.x, safe.y, safe.z);
+    }
     actor?.setMotion('swim');
     $('activity').textContent = kind === 'feed' ? 'ごはんに気づきました' : 'こちらに気づきました';
     tell(
@@ -344,6 +353,18 @@ export function createOcean(container, initialPet) {
       food.push({ mesh, born: elapsed, eaten: false });
     }
   }
+  function navigationTarget(target) {
+    const items = environment?.home ? decorationsFor(environment.home) : [];
+    const clearance = 0.35 * visualSize();
+    const endpoint = clearDecorations(target, items, clearance);
+    const result = swimTarget(holder.position, endpoint, items, clearance);
+    return new THREE.Vector3(result.x, result.y, result.z);
+  }
+  function keepClear() {
+    const items = environment?.home ? decorationsFor(environment.home) : [];
+    const result = clearDecorations(holder.position, items, 0.35 * visualSize());
+    holder.position.set(result.x, result.y, result.z);
+  }
   function updatePet(dt) {
     if (!actor) return;
     holder.visible = browsing || editing || pet.phase === 'home' || !pet.phase;
@@ -391,11 +412,13 @@ export function createOcean(container, initialPet) {
       return;
     }
     if (elapsed < tapUntil) {
-      const dx = tapTarget.x - holder.position.x,
-        dz = tapTarget.z - holder.position.z;
+      const safeTarget = navigationTarget(tapTarget);
+      const dx = safeTarget.x - holder.position.x,
+        dz = safeTarget.z - holder.position.z;
       desiredRotation.setFromAxisAngle(yAxis, headingTo(dx, dz, holder.rotation.y));
       holder.quaternion.slerp(desiredRotation, 1 - Math.exp(-dt * 3));
-      holder.position.lerp(tapTarget, 1 - Math.exp(-dt * 1.5));
+      holder.position.lerp(safeTarget, 1 - Math.exp(-dt * 1.5));
+      keepClear();
       actor.update(dt);
       tapRipple.material.opacity = Math.min(0.7, (tapUntil - elapsed) / 3);
       tapRipple.scale.setScalar(1 + (1 - tapRipple.material.opacity) * 2);
@@ -467,6 +490,9 @@ export function createOcean(container, initialPet) {
         );
       if (mode === 'greeting') travelTarget.y += Math.sin(reaction.seconds * 1.7) * 0.025;
     }
+    const safeTarget = navigationTarget(travelTarget);
+    if (safeTarget.distanceTo(travelTarget) > 0.1)
+      angle = headingTo(safeTarget.x - holder.position.x, safeTarget.z - holder.position.z, angle);
     desiredRotation.setFromAxisAngle(yAxis, angle);
     if (mode !== 'swimming' && holder.position.distanceTo(greetingTarget) < 0.65)
       desiredRotation.copy(greetingRotation);
@@ -475,7 +501,8 @@ export function createOcean(container, initialPet) {
       // 向きを変えてから進む。曲がり切る前の横滑りを減らす。
       const alignment = Math.max(0.12, Math.cos(holder.quaternion.angleTo(desiredRotation)));
       const speed = mode === 'swimming' ? 0.55 : approachSpeed;
-      holder.position.lerp(travelTarget, 1 - Math.exp(-dt * speed * alignment));
+      holder.position.lerp(safeTarget, 1 - Math.exp(-dt * speed * alignment));
+      keepClear();
     }
     actor.update(dt);
     if (mode === 'greeting') actor.mesh.lookAtViewer(0.45);
@@ -499,6 +526,7 @@ export function createOcean(container, initialPet) {
     if (!active) return;
     const dt = Math.min(MAX_FRAME_SECONDS, timer.getDelta());
     elapsed += dt;
+    tank.update(elapsed);
     updatePet(dt);
     causticUniform.value = elapsed;
     for (const [id, neighbor] of nearbyActors) {
@@ -657,9 +685,9 @@ export function createOcean(container, initialPet) {
       config?.light === 'sunset' ? 0xffb58d : config?.light === 'moon' ? 0x8cbfe8 : 0xffe1b5,
     );
     sun.intensity = config?.light === 'moon' ? 1.5 : 3.5;
-    for (const rock of rocks) rock.visible = !config || config.decor !== 'minimal';
+    for (const rock of rocks) rock.visible = !config;
     for (const weed of weeds) {
-      weed.group.visible = config ? config.decor === 'garden' : value.sea.biome !== 'polar';
+      weed.group.visible = !config && value.sea.biome !== 'polar';
       weed.group.scale.y = value.sea.biome === 'kelp' ? 1.5 : 0.75;
     }
   }

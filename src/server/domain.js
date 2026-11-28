@@ -6,6 +6,7 @@ import {
   MAX_TRIP_MS,
 } from '../../public/js/life.js';
 import mask from '../../public/ocean-grid.json' with { type: 'json' };
+import { validateDecorations } from '../../public/js/tank-layout.js';
 import {
   SEA_PLACES,
   oceanRoute,
@@ -336,6 +337,13 @@ function redirect(pet, point, destination, now) {
 export function setHome(pet, input, now) {
   ensureHome(pet);
   const next = { ...pet.home };
+  if (input.decorations !== undefined) {
+    try {
+      next.decorations = validateDecorations(input.decorations);
+    } catch (error) {
+      throw new InputError(error.message);
+    }
+  }
   for (const [key, values] of Object.entries(TANK_OPTIONS)) {
     if (input[key] !== undefined) {
       if (!values.includes(input[key])) throw new InputError('選べない水槽の設定です。');

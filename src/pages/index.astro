@@ -154,10 +154,21 @@
     <dialog id="tank-dialog">
       <form id="tank-form">
         <div class="dialog-head"><div><small>MAKE YOUR LITTLE OCEAN</small><h2>自分だけの水槽</h2></div><button type="button" id="close-tank" class="close" aria-label="水槽の編集を閉じる">×</button></div>
-        <p class="note">砂・飾り・光を選んで、小さな海をつくろう。場所は「海の地図」から変更できます。</p>
-        <label>底砂<select id="tank-sand"><option value="pearl">白い砂</option><option value="gold">金色の砂</option><option value="dark">深い色の砂</option></select></label>
-        <label>飾り<select id="tank-decor"><option value="garden">ゆらめく海藻</option><option value="coral">サンゴの庭</option><option value="rocks">岩の隠れ家</option><option value="minimal">すっきりした水槽</option></select></label>
+        <p class="note">上から見た図で飾りをドラッグ。大きさと向きも変えられます。保存するまではプレビューです。</p>
+        <details class="tank-basics"><summary>砂・照明・プリセット</summary><label>底砂<select id="tank-sand"><option value="pearl">白い砂</option><option value="gold">金色の砂</option><option value="dark">深い色の砂</option></select></label>
+        <label>配置をプリセットに置き換える<select id="tank-decor"><option value="garden">ゆらめく海藻</option><option value="coral">サンゴの庭</option><option value="rocks">岩の隠れ家</option><option value="minimal">空の水槽</option></select></label>
         <label>照明<select id="tank-light"><option value="day">澄んだ昼の光</option><option value="sunset">あたたかな夕暮れ</option><option value="moon">青い月明かり</option></select></label>
+        </details><div class="decor-toolbar"><button type="button" data-add-decor="rock">＋岩</button><button type="button" data-add-decor="coral">＋サンゴ</button><button type="button" data-add-decor="kelp">＋海藻</button></div>
+        <div class="map-caption"><span>奥 ↑ · 水槽を上から見る</span><span id="decoration-count"></span></div>
+        <div id="tank-map" role="group" aria-label="飾りを配置する水槽の上面図"></div>
+        <p class="note">↓ 手前 / 飾りを選択して移動。スライダーと矢印キーでも調整できます。</p>
+        <fieldset id="decoration-controls" hidden><legend id="decoration-name"></legend>
+          <label>左右 <output id="decor-x-value"></output><input id="decor-x" type="range" min="-2.8" max="2.8" step="0.01" /></label>
+          <label>奥・手前 <output id="decor-z-value"></output><input id="decor-z" type="range" min="-4" max="0.6" step="0.01" /></label>
+          <label>大きさ <output id="decor-scale-value"></output><input id="decor-scale" type="range" min="0.5" max="1.8" step="0.05" /></label>
+          <label>向き <output id="decor-rotation-value"></output><input id="decor-rotation" type="range" min="0" max="360" step="5" /></label>
+          <button type="button" id="remove-decoration" class="text-button">選んだ飾りを取り除く</button>
+        </fieldset>
         <p id="tank-error" class="error" role="status"></p><button id="save-tank" class="save">この水槽にする</button>
       </form>
     </dialog>

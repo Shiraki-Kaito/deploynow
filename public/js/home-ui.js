@@ -1,5 +1,6 @@
 import { growthAt } from './life.js';
 import { createTankEditor } from './tank-editor.js';
+import { createTapGesture } from './tap-gesture.js';
 import { seaDescription } from './world.js';
 const $ = (id) => document.getElementById(id);
 export const homeEnvironment = (pet) => ({ ...pet, sea: seaDescription(pet.home.point) });
@@ -27,6 +28,28 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
     else getOcean().highlightDecoration($('decor-selection').value);
   }
   const tabs = [...document.querySelectorAll('[data-tank-tab]')];
+  // モーダルの背後はinertなので、水槽へのタップはbackdropのイベントで受け取る。
+  const backdropTap = createTapGesture();
+  const dialog = $('tank-dialog');
+  dialog.addEventListener('pointerdown', (event) => backdropTap.begin(event));
+  dialog.addEventListener('pointermove', (event) => backdropTap.move(event));
+  dialog.addEventListener('pointercancel', (event) => backdropTap.cancel(event));
+  dialog.addEventListener('pointerup', (event) => {
+    if (!backdropTap.finish(event) || saving) return;
+    const bounds = dialog.getBoundingClientRect();
+    if (
+      event.clientX >= bounds.left &&
+      event.clientX <= bounds.right &&
+      event.clientY >= bounds.top &&
+      event.clientY <= bounds.bottom
+    )
+      return;
+    const id = getOcean().pickDecorationAt(event.clientX, event.clientY);
+    if (id && editor.select(id)) {
+      selectTab('layout');
+      $('decoration-controls').scrollIntoView({ block: 'start' });
+    }
+  });
   for (const [index, button] of tabs.entries()) {
     button.onclick = () => selectTab(button.dataset.tankTab);
     button.onkeydown = (event) => {

@@ -987,6 +987,15 @@ export function createOcean(container, initialPet) {
     highlightDecoration(id) {
       tank.highlight(id);
     },
+    pickDecorationAt(clientX, clientY) {
+      if (!editing || editingPanelId !== 'tank-dialog') return null;
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(
+        new THREE.Vector2((clientX / innerWidth) * 2 - 1, 1 - (clientY / innerHeight) * 2),
+        camera,
+      );
+      return tank.pick(ray);
+    },
     setAdultPreview(value) {
       const restoreFollow = followPet;
       adultPreview = value;

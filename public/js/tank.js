@@ -132,6 +132,7 @@ function ornament(type) {
   );
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.015;
+  shadow.userData.contactShadow = true;
   group.add(shadow);
   return group;
 }
@@ -190,6 +191,17 @@ export function createTank(scene) {
     root.remove(object);
   }
   return {
+    pick(raycaster) {
+      if (!root.visible) return null;
+      root.updateWorldMatrix(true, true);
+      const hit = raycaster
+        .intersectObjects([...objects.values()], true)
+        .find((entry) => !entry.object.userData.contactShadow);
+      if (!hit) return null;
+      let object = hit.object;
+      while (object.parent && object.parent !== root) object = object.parent;
+      return object.userData.decorationId ?? null;
+    },
     highlight(id) {
       selectedId = id;
       updateSelection();
@@ -224,6 +236,7 @@ export function createTank(scene) {
         if (!object) {
           object = ornament(item.type);
           object.userData.type = item.type;
+          object.userData.decorationId = item.id;
           objects.set(item.id, object);
           root.add(object);
         }

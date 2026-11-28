@@ -223,6 +223,12 @@ export function createTankEditor(onChange, onSelection = () => {}) {
     map.querySelector(`[data-id="${selected}"]`).focus();
   });
   return {
+    select(id) {
+      if (!items.some((item) => item.id === id)) return false;
+      selected = id;
+      render();
+      return true;
+    },
     replace(home) {
       remember();
       items = structuredClone(decorationsFor(home));

@@ -178,3 +178,28 @@ test('最大配置を繰り返し編集しても、移動は資源を再利用�
     for (const count of disposed.values()) assert.equal(count, 1);
   }
 });
+
+test('水槽内を指すと手前の飾りを選び、移動・非表示・削除を反映する', () => {
+  const scene = new THREE.Scene(),
+    tank = createTank(scene);
+  const front = { id: 'front', type: 'rock', x: 0, z: 0, scale: 1, rotation: 0 };
+  const back = { ...front, id: 'back', z: -2 };
+  const ray = new THREE.Raycaster(
+    new THREE.Vector3(0, TANK_FLOOR + 0.3, 5),
+    new THREE.Vector3(0, 0, -1),
+  );
+  tank.set({ decorations: [back, front] });
+  assert.equal(tank.pick(ray), 'front');
+  const shadowOnly = new THREE.Raycaster(
+    new THREE.Vector3(0.3, 5, 0.37),
+    new THREE.Vector3(0, -1, 0),
+  );
+  assert.equal(tank.pick(shadowOnly), null, '飾りの外側の影だけでは選択しない');
+  tank.set({ decorations: [back, { ...front, x: 2 }] });
+  assert.equal(tank.pick(ray), 'back');
+  tank.show(false);
+  assert.equal(tank.pick(ray), null);
+  tank.show(true);
+  tank.set({ decorations: [] });
+  assert.equal(tank.pick(ray), null);
+});

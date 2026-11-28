@@ -210,21 +210,44 @@ function openPicker(value) {
   picker.open(value.species, !state.pet.onboardingComplete);
 }
 $('browse-species').onclick = () => openPicker(draft());
+let appearancePreviewVersion = 0;
+let appearancePreviewReady = true;
 async function preview(event) {
+  const version = ++appearancePreviewVersion;
+  appearancePreviewReady = false;
+  $('save').disabled = true;
+  $('retry-appearance').hidden = true;
+  $('appearance-status').textContent = '姿を確認しています…';
   describeSpecies();
   try {
     const loaded = await ocean?.setPet({ ...state.pet, ...draft() });
+    if (version !== appearancePreviewVersion || !$('preferences').open) return;
+    if (loaded === false)
+      throw new Error('姿を読み込めませんでした。再試行するか、別の生きものを選んでください。');
+    appearancePreviewReady = true;
+    $('appearance-status').textContent = '';
     const sizeChanged = !event || ['species', 'size'].includes(event.target.id);
     if (loaded !== false && sizeChanged && editing && !choosing && $('preferences').open)
       ocean.focusPet();
   } catch (error) {
-    $('save-error').textContent = error.message;
+    if (version !== appearancePreviewVersion || !$('preferences').open) return;
+    $('appearance-status').textContent = error.message;
+    $('retry-appearance').hidden = false;
+  } finally {
+    if (version === appearancePreviewVersion && !savingAppearance)
+      $('save').disabled = !appearancePreviewReady;
   }
 }
+$('retry-appearance').onclick = () => preview();
 let savedAppearance = null;
 let savingAppearance = false;
 function openEditor(value = state?.pet) {
   if (!state) return;
+  appearancePreviewVersion++;
+  appearancePreviewReady = true;
+  $('appearance-status').textContent = '';
+  $('retry-appearance').hidden = true;
+  $('save').disabled = false;
   showScreen('pet');
   editing = true;
   fillForm(state.pet);
@@ -259,6 +282,7 @@ $('pet-close-save').onclick = () => {
   $('pet-form').requestSubmit();
 };
 $('preferences').addEventListener('close', () => {
+  appearancePreviewVersion++;
   if (choosing) return;
   editing = false;
   ocean.setEditing(false);
@@ -281,7 +305,7 @@ $('natural').onclick = () => {
 };
 $('pet-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (savingAppearance) return;
+  if (savingAppearance || !appearancePreviewReady) return;
   savingAppearance = true;
   $('pet-form').inert = true;
   $('pet-form').setAttribute('aria-busy', 'true');

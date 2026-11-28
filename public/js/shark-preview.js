@@ -70,18 +70,16 @@ function resize() {
   renderer.setSize(innerWidth, innerHeight);
 }
 addEventListener('resize', resize);
-addEventListener(
-  'pagehide',
-  () => {
-    cancelAnimationFrame(frame);
-    removeEventListener('resize', resize);
-    controls.dispose();
-    timer.dispose();
-    actor.dispose();
-    renderer.dispose();
-  },
-  { once: true },
-);
+addEventListener('pagehide', (event) => {
+  // 戻る操作で復元されるページでは、表示中のWebGL資源を破棄しない。
+  if (event.persisted) return;
+  cancelAnimationFrame(frame);
+  removeEventListener('resize', resize);
+  controls.dispose();
+  timer.dispose();
+  actor.dispose();
+  renderer.dispose();
+});
 document.querySelector('#status').textContent = '実際に海で使う3Dモデルを表示しています';
 resize();
 render();

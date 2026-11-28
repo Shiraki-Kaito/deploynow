@@ -1,7 +1,9 @@
+import { createTapGesture } from './tap-gesture.js';
 import { createAquariumLighting } from './aquarium-lighting.js';
 import { createTank } from './tank.js';
 import { decorationsFor, TANK_FLOOR } from './tank-layout.js';
-import { TankNavigation, bodyEnvelope, advanceAlongRoute, distance3 } from './tank-navigation.js';
+import { TankNavigation, bodyEnvelope } from './tank-navigation.js';
+import { TankRouteFollower } from './tank-route-follower.js';
 import { previewBounds, swimmingBounds } from './framing.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -31,7 +33,15 @@ export function createOcean(container, initialPet) {
   let followPet = false;
   let homeViewDistance = 5.1,
     homeViewHeight = -0.05;
+  function clearViewInertia() {
+    // 公開 API で残った回転・移動量を消化してから、新しい視点を設定する。
+    const damping = controls.enableDamping;
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = damping;
+  }
   function resetView() {
+    clearViewInertia();
     followPet = false;
     document.body.classList.remove('following-pet');
     $('follow-pet')?.setAttribute('aria-pressed', 'false');
@@ -271,7 +281,7 @@ export function createOcean(container, initialPet) {
       const safe = navigation.nearest(greetingTarget);
       if (safe) greetingTarget.set(safe.x, safe.y, safe.z);
     }
-    plannedMode = null;
+    follower?.reset();
     actor?.setMotion('swim');
     $('activity').textContent = kind === 'feed' ? 'ごはんに気づきました' : 'こちらに気づきました';
     tell(
@@ -393,11 +403,8 @@ export function createOcean(container, initialPet) {
   }
   let navigation = null,
     navigationKey = '',
-    route = [],
-    plannedMode = null;
-  let requestedGoal = null,
-    nextPlanAt = 0,
-    relocation = null;
+    follower = null;
+  let relocation = null;
   const originalOpacity = new WeakMap();
   function fadeActor(value) {
     actor?.object.traverse((part) => {
@@ -451,8 +458,7 @@ export function createOcean(container, initialPet) {
     }
     controls.maxDistance = Math.max(8, homeViewDistance + 2);
     if (Math.abs(homeViewDistance - previousDistance) > 0.15 || initial) resetView();
-    route = [];
-    plannedMode = null;
+    follower = new TankRouteFollower(navigation);
     const safe = navigation.nearest(holder.position);
     const centralLane = [-1.5, 0, 1.5].filter((x) =>
       navigation.isSafe({ x, y: 0.1, z: -0.5 }),
@@ -479,30 +485,13 @@ export function createOcean(container, initialPet) {
     }
   }
   function routeTarget(target, key) {
-    if (!navigation) return holder.position;
-    if (
-      plannedMode !== key ||
-      !requestedGoal ||
-      (elapsed >= nextPlanAt && distance3(target, requestedGoal) > 0.45)
-    ) {
-      route = navigation.route(holder.position, target);
-      requestedGoal = { x: target.x, y: target.y, z: target.z };
-      plannedMode = key;
-      nextPlanAt = elapsed + 2.5;
-    }
-    while (
-      route.length > 1 &&
-      distance3(holder.position, route[0]) < 0.06 &&
-      navigation.segmentSafe(holder.position, route[1])
-    )
-      route.shift();
-    return route.length
-      ? new THREE.Vector3(route[0].x, route[0].y, route[0].z)
-      : holder.position.clone();
+    if (!follower) return holder.position.clone();
+    const point = follower.target(holder.position, target, key, elapsed);
+    return new THREE.Vector3(point.x, point.y, point.z);
   }
   function moveSafely(dt, speed) {
-    if (!navigation) return;
-    const next = advanceAlongRoute(holder.position, route, dt, speed, navigation);
+    if (!follower) return;
+    const next = follower.advance(holder.position, dt, speed);
     holder.position.set(next.x, next.y, next.z);
   }
   function updatePet(dt) {
@@ -580,7 +569,8 @@ export function createOcean(container, initialPet) {
         dz = safeTarget.z - holder.position.z;
       desiredRotation.setFromAxisAngle(yAxis, headingTo(dx, dz, holder.rotation.y));
       holder.quaternion.slerp(desiredRotation, 1 - Math.exp(-dt * 3));
-      moveSafely(dt, profile.speed);
+      const alignment = Math.max(0.08, Math.cos(holder.quaternion.angleTo(desiredRotation)));
+      moveSafely(dt, profile.speed * alignment);
       actor.update(dt);
       tapRipple.material.opacity = Math.min(0.7, (tapUntil - elapsed) / 3);
       tapRipple.scale.setScalar(1 + (1 - tapRipple.material.opacity) * 2);
@@ -729,6 +719,7 @@ export function createOcean(container, initialPet) {
   });
   function focusPet() {
     if (!actor || !navigation) return;
+    clearViewInertia();
     followPet = true;
     document.body.classList.add('following-pet');
     $('follow-pet').setAttribute('aria-pressed', 'true');
@@ -773,20 +764,13 @@ export function createOcean(container, initialPet) {
   $('feed').onclick = feed;
   $('reset').onclick = resetView;
   $('follow-pet').onclick = () => (followPet ? resetView() : focusPet());
-  let pointerStart = null;
-  renderer.domElement.addEventListener('pointerdown', (e) => {
-    pointerStart = { x: e.clientX, y: e.clientY };
-  });
+  const tapGesture = createTapGesture();
+  renderer.domElement.addEventListener('pointerdown', (event) => tapGesture.begin(event));
+  renderer.domElement.addEventListener('pointermove', (event) => tapGesture.move(event));
+  renderer.domElement.addEventListener('pointercancel', (event) => tapGesture.cancel(event));
   renderer.domElement.addEventListener('pointerup', (e) => {
-    if (
-      !actor ||
-      browsing ||
-      editing ||
-      (pet.phase && pet.phase !== 'home') ||
-      !pointerStart ||
-      Math.hypot(e.clientX - pointerStart.x, e.clientY - pointerStart.y) > 8
-    )
-      return;
+    const tapped = tapGesture.finish(e);
+    if (!actor || browsing || editing || (pet.phase && pet.phase !== 'home') || !tapped) return;
     const pointer = new THREE.Vector2(
         (e.clientX / innerWidth) * 2 - 1,
         1 - (e.clientY / innerHeight) * 2,
@@ -799,23 +783,35 @@ export function createOcean(container, initialPet) {
       return;
     }
     const point = ray.ray.intersectPlane(
-      new THREE.Plane(new THREE.Vector3(0, 0, 1), 0),
+      new THREE.Plane().setFromNormalAndCoplanarPoint(
+        camera.getWorldDirection(new THREE.Vector3()),
+        holder.position,
+      ),
       new THREE.Vector3(),
     );
     if (!point) return;
-    tapTarget.set(
-      THREE.MathUtils.clamp(point.x, -2.3, 2.3),
-      THREE.MathUtils.clamp(point.y, -0.8, 1.1),
-      0,
-    );
+    if (!navigation) return;
+    const bounds = navigation.bounds;
+    const requested = {
+      x: THREE.MathUtils.clamp(point.x, bounds.minX, bounds.maxX),
+      y: THREE.MathUtils.clamp(point.y, bounds.minY, bounds.maxY),
+      z: THREE.MathUtils.clamp(point.z, bounds.minZ, bounds.maxZ),
+    };
+    const safe = navigation.nearest(requested);
+    if (!safe) return;
+    tapTarget.set(safe.x, safe.y, safe.z);
     clearFood();
     actor.setMotion('swim');
     tapUntil = elapsed + 8;
-    plannedMode = null;
+    follower?.reset();
     tapRipple.position.copy(tapTarget);
     tapRipple.quaternion.copy(camera.quaternion);
     $('activity').textContent = '指のほうへ泳いでいます';
-    tell('そっち？ 気になったみたい。');
+    tell(
+      tapTarget.distanceTo(point) > 0.3
+        ? '飾りをよけながら、近くまで泳いできます。'
+        : 'そっち？ 気になったみたい。',
+    );
   });
 
   let neighborsGeneration = 0;

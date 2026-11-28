@@ -10,6 +10,7 @@ const $ = (id) => document.getElementById(id);
 const round = (value) => Math.round(value * 100) / 100;
 const NUDGE_STEP = 0.1;
 const ROTATION_STEP = 15;
+const DRAG_START_PIXELS = 8;
 const NUDGE_MOVES = {
   left: [-NUDGE_STEP, 0],
   right: [NUDGE_STEP, 0],
@@ -181,6 +182,7 @@ export function createTankEditor(onChange, onSelection = () => {}) {
     changed();
   };
   map.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || !event.isPrimary || dragging !== null) return;
     const button = event.target.closest('[data-id]');
     if (!button) return;
     event.preventDefault();
@@ -193,6 +195,13 @@ export function createTankEditor(onChange, onSelection = () => {}) {
   });
   map.addEventListener('pointermove', (event) => {
     if (dragging !== event.pointerId) return;
+    // 指先の揺れで配置を変えず、ドラッグ開始後は元の位置まで滑らかに戻せる。
+    if (
+      dragStart &&
+      Math.hypot(event.clientX - dragOrigin.clientX, event.clientY - dragOrigin.clientY) <
+        DRAG_START_PIXELS
+    )
+      return;
     const item = selectedItem(),
       rect = map.getBoundingClientRect();
     const next = translatedDecoration(
@@ -210,7 +219,8 @@ export function createTankEditor(onChange, onSelection = () => {}) {
     Object.assign(item, next);
     changed();
   });
-  const stop = () => {
+  const stop = (event) => {
+    if (event.pointerId !== dragging) return;
     dragging = null;
     dragStart = null;
     dragOrigin = null;

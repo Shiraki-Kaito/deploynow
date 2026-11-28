@@ -25,6 +25,7 @@ export function createTankEditor(onChange, onSelection = () => {}) {
     dragStart = null,
     dragOrigin = null;
   const map = $('tank-map');
+  map.tabIndex = -1;
   const history = createLayoutHistory();
   let sliderEditing = false;
   const snapshot = () => ({ items, selected });
@@ -42,6 +43,7 @@ export function createTankEditor(onChange, onSelection = () => {}) {
   };
   const selectedItem = () => items.find((item) => item.id === selected);
   function render() {
+    const mapHadFocus = document.activeElement === map;
     const focusedId = map.contains(document.activeElement)
       ? document.activeElement.dataset.id
       : null;
@@ -79,7 +81,12 @@ export function createTankEditor(onChange, onSelection = () => {}) {
     $('decor-selection').value = selected ?? '';
     $('decor-selection').disabled = !items.length;
     onSelection(selected);
-    if (focusedId) map.querySelector(`[data-id="${focusedId}"]`)?.focus({ preventScroll: true });
+    if (focusedId || mapHadFocus)
+      (
+        map.querySelector(`[data-id="${focusedId}"]`) ??
+        map.querySelector(`[data-id="${selected}"]`) ??
+        map
+      ).focus({ preventScroll: true });
     $('undo-layout').disabled = !history.canUndo;
     $('redo-layout').disabled = !history.canRedo;
     $('duplicate-decoration').disabled = items.length >= MAX_DECORATIONS;
@@ -211,15 +218,32 @@ export function createTankEditor(onChange, onSelection = () => {}) {
   map.addEventListener('pointerup', stop);
   map.addEventListener('pointercancel', stop);
   map.addEventListener('lostpointercapture', stop);
+  map.addEventListener('focusin', (event) => {
+    const id = event.target.closest('[data-id]')?.dataset.id;
+    if (!id || id === selected) return;
+    selected = id;
+    render();
+  });
   map.addEventListener('keydown', (event) => {
+    const button = event.target.closest('[data-id]');
+    if (event.altKey) return;
+    if (event.ctrlKey || event.metaKey) {
+      const key = event.key.toLowerCase();
+      if (key !== 'z' && key !== 'y') return;
+      event.preventDefault();
+      restore(key === 'y' || event.shiftKey ? history.redo(snapshot()) : history.undo(snapshot()));
+      return;
+    }
+    if (!button) return;
     const move = event.key.startsWith('Arrow')
-        ? NUDGE_MOVES[event.key.slice(5).toLowerCase()]
-        : null,
-      button = event.target.closest('[data-id]');
-    if (!move || !button) return;
+      ? NUDGE_MOVES[event.key.slice(5).toLowerCase()]
+      : null;
+    const rotate = event.key.toLowerCase() === 'r';
+    if (!move && !rotate) return;
     event.preventDefault();
     selected = button.dataset.id;
-    nudge(...move);
+    if (rotate) nudge(0, 0, event.shiftKey ? ROTATION_STEP : -ROTATION_STEP);
+    else nudge(...move);
     map.querySelector(`[data-id="${selected}"]`).focus();
   });
   return {

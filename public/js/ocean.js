@@ -778,8 +778,9 @@ export function createOcean(container, initialPet) {
     if (editing) {
       const panel = $(editingPanelId).getBoundingClientRect(),
         previewGap = 16;
-      if (innerWidth < 650) visibleViewHeight = Math.max(1, panel.top - previewGap);
-      else visibleViewWidth = Math.max(1, panel.left - previewGap);
+      // 横向きの小型端末も右パネルになるため、画面幅ではなく実際の配置で判定する。
+      if (panel.width < innerWidth * 0.8) visibleViewWidth = Math.max(1, panel.left - previewGap);
+      else visibleViewHeight = Math.max(1, panel.top - previewGap);
       // パネルの実寸から、残った水槽領域の中央へ魚を置く。
       camera.setViewOffset(
         innerWidth,

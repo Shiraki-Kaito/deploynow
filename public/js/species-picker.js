@@ -1,4 +1,5 @@
 import { SPECIES_GUIDE } from './species-guide.js';
+import { createSwipeGesture } from './swipe-gesture.js';
 
 export function createSpeciesPicker(species, { preview, choose, cancel }) {
   const root = document.getElementById('species-picker');
@@ -6,8 +7,8 @@ export function createSpeciesPicker(species, { preview, choose, cancel }) {
   const selectButton = document.getElementById('choose-species');
   let index = 0,
     generation = 0,
-    opened = false,
-    pointer = null;
+    opened = false;
+  const gesture = createSwipeGesture();
   const buttons = species.map((item, i) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -55,19 +56,14 @@ export function createSpeciesPicker(species, { preview, choose, cancel }) {
   });
   const swipe = document.getElementById('picker-swipe');
   swipe.onpointerdown = (event) => {
-    pointer = { x: event.clientX, y: event.clientY, id: event.pointerId };
-    swipe.setPointerCapture(event.pointerId);
+    if (gesture.begin(event)) swipe.setPointerCapture(event.pointerId);
   };
   swipe.onpointerup = (event) => {
-    if (!pointer || pointer.id !== event.pointerId) return;
-    const dx = event.clientX - pointer.x,
-      dy = event.clientY - pointer.y;
-    pointer = null;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) select(index + (dx < 0 ? 1 : -1));
+    const step = gesture.finish(event);
+    if (step) select(index + step);
   };
-  swipe.onpointercancel = () => {
-    pointer = null;
-  };
+  swipe.onpointercancel = (event) => gesture.cancel(event);
+  swipe.onlostpointercapture = (event) => gesture.cancel(event);
   return {
     open(id, firstVisit) {
       opened = true;
@@ -82,6 +78,7 @@ export function createSpeciesPicker(species, { preview, choose, cancel }) {
       );
     },
     close() {
+      gesture.reset();
       opened = false;
       generation++;
       root.hidden = true;

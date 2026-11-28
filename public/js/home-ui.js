@@ -113,6 +113,8 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
   });
   $('tank-focus-pet').onclick = () => getOcean().focusPet();
   $('tank-focus-home').onclick = () => getOcean().resetView();
+  for (const button of document.querySelectorAll('[data-tank-view]'))
+    button.onclick = () => getOcean().setTankView(button.dataset.tankView);
   $('tank-call').onclick = () => getOcean().previewReaction('call');
   $('tank-feed').onclick = () => getOcean().previewReaction('feed');
   $('tank-adult-preview').onchange = () =>

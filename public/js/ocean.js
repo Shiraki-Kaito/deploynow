@@ -1,4 +1,5 @@
 import { createTapGesture } from './tap-gesture.js';
+import { tankViewPose } from './tank-view.js';
 import { createAquariumLighting } from './aquarium-lighting.js';
 import { createTank } from './tank.js';
 import { decorationsFor, TANK_FLOOR } from './tank-layout.js';
@@ -11,6 +12,8 @@ import { loadActor, applyAppearance } from './actors.js';
 import { PetReaction, reactionProfile, headingTo } from './pet-reaction.js';
 const $ = (id) => document.getElementById(id);
 const MAX_FRAME_SECONDS = 0.05;
+const WATER_FOG_DENSITY = 0.075;
+const DEFAULT_VIEW_DISTANCE = 5.1;
 export function createOcean(container, initialPet) {
   let pet = initialPet;
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -21,7 +24,7 @@ export function createOcean(container, initialPet) {
   container.append(renderer.domElement);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x167e98);
-  scene.fog = new THREE.FogExp2(0x16839c, 0.075);
+  scene.fog = new THREE.FogExp2(0x16839c, WATER_FOG_DENSITY);
   const camera = new THREE.PerspectiveCamera(43, 1, 0.05, 65);
   let visibleViewWidth = innerWidth,
     visibleViewHeight = innerHeight;
@@ -33,7 +36,8 @@ export function createOcean(container, initialPet) {
   controls.minPolarAngle = Math.PI * 0.34;
   controls.maxPolarAngle = Math.PI * 0.55;
   let followPet = false;
-  let homeViewDistance = 5.1,
+  let tankView = 'front';
+  let homeViewDistance = DEFAULT_VIEW_DISTANCE,
     homeViewHeight = -0.05;
   function clearViewInertia() {
     // 公開 API で残った回転・移動量を消化してから、新しい視点を設定する。
@@ -45,6 +49,12 @@ export function createOcean(container, initialPet) {
   function resetView() {
     clearViewInertia();
     controls.minDistance = 2.6;
+    scene.fog.density = WATER_FOG_DENSITY;
+    controls.maxDistance = Math.max(8, homeViewDistance + 2);
+    controls.minPolarAngle = Math.PI * 0.34;
+    tankView = 'front';
+    for (const button of document.querySelectorAll('[data-tank-view]'))
+      button.setAttribute('aria-pressed', String(button.dataset.tankView === 'front'));
     followPet = false;
     document.body.classList.remove('following-pet');
     $('follow-pet')?.setAttribute('aria-pressed', 'false');
@@ -441,6 +451,7 @@ export function createOcean(container, initialPet) {
       items,
     ]);
     if (key === navigationKey) return;
+    const previousTankView = tankView;
     navigationKey = key;
     const bounds = actorDimensions;
     navigation = new TankNavigation(
@@ -451,7 +462,7 @@ export function createOcean(container, initialPet) {
     const previousDistance = homeViewDistance;
     homeViewHeight = Math.max(0.2, (navigation.bounds.minY + navigation.bounds.maxY) / 2);
     homeViewDistance = Math.max(
-      5.1,
+      DEFAULT_VIEW_DISTANCE,
       ((navigation.water.maxY + 1.6) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) * 0.65,
     );
     if (innerWidth < 650) {
@@ -487,6 +498,7 @@ export function createOcean(container, initialPet) {
       relocation = null;
       clearFood();
     }
+    if (previousTankView !== 'front') setTankView(previousTankView);
   }
   function routeTarget(target, key) {
     if (!follower) return holder.position.clone();
@@ -735,6 +747,11 @@ export function createOcean(container, initialPet) {
   });
   function focusPet() {
     if (!actor || !navigation) return;
+    tankView = 'front';
+    controls.minPolarAngle = Math.PI * 0.34;
+    scene.fog.density = WATER_FOG_DENSITY;
+    for (const button of document.querySelectorAll('[data-tank-view]'))
+      button.setAttribute('aria-pressed', 'false');
     if (editing && editingPanelId === 'preferences') {
       const safe = navigation.nearest({ x: 0, y: 0.25, z: 0 });
       if (safe) holder.position.set(safe.x, safe.y, safe.z);
@@ -770,8 +787,32 @@ export function createOcean(container, initialPet) {
     camera.position.copy(holder.position).add(new THREE.Vector3(0, 0.35, distance));
     controls.update();
   }
+  function setTankView(view) {
+    if (!navigation) return;
+    resetView();
+    if (view === 'front') return;
+    tankView = view;
+    const pose = tankViewPose(
+      { ...navigation.water, minY: TANK_FLOOR },
+      view,
+      camera.fov,
+      camera.aspect,
+      visibleViewWidth / innerWidth,
+      visibleViewHeight / innerHeight,
+    );
+    controls.minPolarAngle = 0.02;
+    controls.maxDistance = Math.max(controls.maxDistance, pose.distance + 1);
+    // 確認用の引いた視点では、距離に応じて霞を抑え、飾りを読み取りやすくする。
+    scene.fog.density = WATER_FOG_DENSITY * Math.min(1, DEFAULT_VIEW_DISTANCE / pose.distance);
+    controls.target.copy(pose.target);
+    camera.position.copy(pose.position);
+    controls.update();
+    for (const button of document.querySelectorAll('[data-tank-view]'))
+      button.setAttribute('aria-pressed', String(button.dataset.tankView === view));
+  }
   function resize() {
     const restoreFollow = followPet;
+    const restoreTankView = tankView;
     pickerLayout = null;
     visibleViewWidth = innerWidth;
     visibleViewHeight = innerHeight;
@@ -801,6 +842,7 @@ export function createOcean(container, initialPet) {
     renderer.setSize(innerWidth, innerHeight);
     configureNavigation();
     if (restoreFollow) focusPet();
+    else if (restoreTankView !== 'front') setTankView(restoreTankView);
   }
   addEventListener('resize', resize);
   resize();
@@ -1011,6 +1053,7 @@ export function createOcean(container, initialPet) {
     photo,
     tell,
     resetView,
+    setTankView,
     setEditing(value, panelId = 'tank-dialog') {
       editing = value;
       editingPanelId = panelId;
@@ -1019,7 +1062,7 @@ export function createOcean(container, initialPet) {
         greetingUntil = 0;
         $('greeting').classList.add('quiet');
       }
-      if (!value && followPet) resetView();
+      if (!value && (followPet || tankView !== 'front')) resetView();
       resize();
     },
     setActive(value) {

@@ -885,6 +885,9 @@ export function createOcean(container, initialPet) {
     },
     setNeighbors,
     setEnvironment,
+    highlightDecoration(id) {
+      tank.highlight(id);
+    },
     setAdultPreview(value) {
       adultPreview = value;
       if (actor) holder.scale.setScalar((2.15 / actor.length) * visualSize());

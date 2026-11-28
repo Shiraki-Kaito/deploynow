@@ -6,11 +6,41 @@ export const homeEnvironment = (pet) => ({ ...pet, sea: seaDescription(pet.home.
 
 /** 水槽設定の編集・保存と、成長および不在表示を担当する。 */
 export function createHomeUI({ getState, getOcean, request, accept, showWorld }) {
+  let savedDraft = null;
   const preview = () => {
     const pet = getState().pet;
     getOcean().setEnvironment(homeEnvironment({ ...pet, home: { ...pet.home, ...draft() } }));
+    $('tank-save-status').textContent =
+      JSON.stringify(draft()) === savedDraft ? '保存済みの水槽' : '未保存の変更があります';
   };
-  const editor = createTankEditor(preview);
+  const editor = createTankEditor(preview, (id) => getOcean()?.highlightDecoration(id));
+  function selectTab(name) {
+    for (const button of document.querySelectorAll('[data-tank-tab]')) {
+      const active = button.dataset.tankTab === name;
+      button.setAttribute('aria-selected', String(active));
+      button.tabIndex = active ? 0 : -1;
+      $(button.getAttribute('aria-controls')).hidden = !active;
+    }
+    document.querySelector('.tank-editor-content').scrollTop = 0;
+    if (name !== 'layout') getOcean().highlightDecoration(null);
+    else getOcean().highlightDecoration($('decor-selection').value);
+  }
+  const tabs = [...document.querySelectorAll('[data-tank-tab]')];
+  for (const [index, button] of tabs.entries()) {
+    button.onclick = () => selectTab(button.dataset.tankTab);
+    button.onkeydown = (event) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const next =
+        event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? tabs.length - 1
+            : (index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+      tabs[next].click();
+      tabs[next].focus();
+    };
+  }
   function draft() {
     return {
       ...Object.fromEntries(['sand', 'decor', 'light'].map((key) => [key, $('tank-' + key).value])),
@@ -22,6 +52,9 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
     if (!pet) return;
     for (const key of ['sand', 'decor', 'light']) $('tank-' + key).value = pet.home[key];
     editor.load(pet.home);
+    savedDraft = JSON.stringify(draft());
+    $('tank-save-status').textContent = '保存済みの水槽';
+    selectTab('layout');
     $('tank-adult-preview').checked = false;
     $('tank-error').textContent = '';
     $('tank-dialog').showModal();
@@ -31,6 +64,7 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
   $('close-tank').onclick = () => $('tank-dialog').close();
   $('tank-dialog').addEventListener('close', () => {
     document.body.classList.remove('tank-editing');
+    getOcean().highlightDecoration(null);
     getOcean().setEditing(false);
     getOcean().setAdultPreview(false);
     getOcean().setEnvironment(homeEnvironment(getState().pet));
@@ -39,10 +73,11 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
   $('tank-feed').onclick = () => getOcean().previewReaction('feed');
   $('tank-adult-preview').onchange = () =>
     getOcean().setAdultPreview($('tank-adult-preview').checked);
-  $('tank-form').addEventListener('input', preview);
+  $('tank-form').addEventListener('input', (event) => {
+    if (['tank-sand', 'tank-light'].includes(event.target.id)) preview();
+  });
   $('tank-decor').onchange = () => {
     editor.replace({ decor: $('tank-decor').value });
-    preview();
   };
   $('tank-form').onsubmit = async (event) => {
     event.preventDefault();

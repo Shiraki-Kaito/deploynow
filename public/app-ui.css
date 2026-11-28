@@ -1118,3 +1118,166 @@ body[data-choosing='true'] > #away-card {
     max-height: 48dvh;
   }
 }
+
+/* 編集の主要操作をスクロールから切り離し、配置図を先に見せる。 */
+#tank-dialog {
+  padding: 0;
+  overflow: hidden;
+  height: min(760px, 90dvh);
+  max-height: 90dvh;
+}
+#tank-form {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.tank-editor-head {
+  flex: none;
+  padding: 18px 22px 0;
+  background: #104a5c;
+}
+.tank-editor-head .dialog-head {
+  margin-bottom: 12px;
+}
+#tank-title {
+  font-size: 22px;
+  margin: 4px 0;
+}
+.tank-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid #8ad2cf55;
+}
+.tank-tabs button {
+  flex: 1;
+  padding: 11px 4px;
+  background: transparent;
+  color: #b5d8da;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  font-size: 14px;
+}
+.tank-tabs button[aria-selected='true'] {
+  border-bottom-color: #b7ecd9;
+  color: #fff;
+}
+.tank-editor-content {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  padding: 0 22px 20px;
+  scrollbar-gutter: stable;
+}
+.tank-editor-content [hidden] {
+  display: none;
+}
+.tank-editor-footer {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 22px;
+  border-top: 1px solid #8ad2cf55;
+  background: #104a5c;
+}
+.tank-editor-footer .save {
+  margin: 0;
+  width: auto;
+  padding: 12px 18px;
+}
+#tank-save-status {
+  font-size: 12px;
+  color: #cae7df;
+}
+#tank-error:empty {
+  display: none;
+}
+#tank-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+#tank-dialog .decor-toolbar {
+  margin: 12px 0;
+}
+#tank-dialog .history-toolbar {
+  margin: 8px 0;
+}
+#tank-dialog .history-toolbar button {
+  padding: 7px;
+  font-size: 12px;
+}
+#tank-dialog .decor-select-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+#decor-selection {
+  flex: 1;
+  min-width: 0;
+}
+#tank-map button:focus-visible {
+  outline: 3px solid #fff3bc;
+  outline-offset: 3px;
+}
+#tank-dialog button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (max-width: 650px) {
+  #tank-dialog {
+    height: 49dvh;
+    max-height: 49dvh;
+    margin: auto 12px 12px;
+    padding: 0;
+  }
+  .tank-editor-head {
+    padding: 10px 14px 0;
+  }
+  .tank-editor-head small {
+    display: none;
+  }
+  #tank-title {
+    font-size: 18px;
+  }
+  .tank-editor-head .dialog-head {
+    margin-bottom: 4px;
+  }
+  .tank-tabs button {
+    padding: 7px 3px;
+  }
+  .tank-editor-content {
+    padding: 0 14px 12px;
+  }
+  .tank-editor-footer {
+    padding: 8px 14px;
+  }
+  .tank-editor-footer .save {
+    font-size: 14px;
+    padding: 9px 14px;
+  }
+  #tank-map {
+    height: 170px;
+  }
+}
+
+#duplicate-decoration,
+#remove-decoration {
+  padding: 10px 12px;
+  border: 1px solid #8acac366;
+  border-radius: 10px;
+  background: #176778;
+  color: #e0f5ed;
+  font-size: 13px;
+  margin: 4px 0;
+}
+#remove-decoration {
+  background: transparent;
+}
+@media (min-width: 651px) {
+  #tank-map {
+    height: 190px;
+  }
+}

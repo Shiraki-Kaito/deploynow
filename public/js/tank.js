@@ -1,14 +1,32 @@
 import * as THREE from 'three';
-import { decorationsFor, TANK_FLOOR } from './tank-layout.js';
+import { decorationsFor, TANK_FLOOR, DECOR_TYPES } from './tank-layout.js';
 
 function ornament(type) {
   const group = new THREE.Group();
   const material = new THREE.MeshStandardMaterial({
     color: type === 'rock' ? 0x7b9298 : type === 'coral' ? 0xeaa297 : 0x448c78,
-    roughness: 0.85,
+    roughness: 0.95,
+    vertexColors: true,
     side: THREE.DoubleSide,
   });
   const add = (geometry, position, scale, rotation = 0) => {
+    // 素材内の穏やかな明暗を頂点色で付け、均一なプラスチック感を抑える。
+    const positions = geometry.attributes.position,
+      colors = [];
+    for (let i = 0; i < positions.count; i++) {
+      const x = positions.getX(i),
+        y = positions.getY(i),
+        z = positions.getZ(i);
+      const grain = Math.sin(x * 19 + y * 11 + z * 23) * Math.sin(x * 31 - z * 17);
+      const shade =
+        type === 'rock'
+          ? 0.7 + grain * 0.12 + Math.max(-0.1, Math.min(0.12, y * 0.1))
+          : type === 'coral'
+            ? 0.8 + Math.sin(y * 4) * 0.12
+            : 0.78 + Math.cos(x * 25) * 0.12;
+      colors.push(shade, shade, type === 'kelp' ? shade * 0.85 : shade);
+    }
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(...position);
     mesh.scale.set(...scale);
@@ -17,7 +35,17 @@ function ornament(type) {
     return mesh;
   };
   if (type === 'rock') {
-    add(new THREE.IcosahedronGeometry(1, 1), [0, 0.38, 0], [0.47, 0.42, 0.36], 0.15);
+    const rock = new THREE.IcosahedronGeometry(1, 3),
+      positions = rock.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      const x = positions.getX(i),
+        y = positions.getY(i),
+        z = positions.getZ(i);
+      const uneven = 0.94 + 0.04 * Math.sin(x * 5 + z * 4) * Math.cos(y * 5 - z * 3);
+      positions.setXYZ(i, x * uneven, y * uneven, z * uneven);
+    }
+    rock.computeVertexNormals();
+    add(rock, [0, 0.38, 0], [0.47, 0.42, 0.36], 0.15);
     add(new THREE.IcosahedronGeometry(1, 1), [0.24, 0.14, 0.12], [0.19, 0.2, 0.22]);
   } else if (type === 'coral') {
     const branch = (from, to, radius) => {
@@ -46,7 +74,7 @@ function ornament(type) {
   } else {
     for (let i = 0; i < 5; i++) {
       const height = 1.1 + (i % 3) * 0.2;
-      const geometry = new THREE.PlaneGeometry(0.2, height, 1, 12);
+      const geometry = new THREE.PlaneGeometry(0.2, height, 4, 12);
       const vertices = geometry.attributes.position;
       for (let vertex = 0; vertex < vertices.count; vertex++) {
         const t = THREE.MathUtils.clamp((vertices.getY(vertex) + height / 2) / height, 0, 1);
@@ -68,6 +96,24 @@ function ornament(type) {
       blade.userData.baseAngle = blade.rotation.z;
     }
   }
+  // 接地部分に柔らかな影を置く。光源シャドウマップを増やさず、浮いて見えるのを防ぐ。
+  const shadowSize = 32,
+    pixels = new Uint8Array(shadowSize * shadowSize * 4);
+  for (let y = 0; y < shadowSize; y++)
+    for (let x = 0; x < shadowSize; x++) {
+      const radius = Math.hypot(((x + 0.5) / shadowSize) * 2 - 1, ((y + 0.5) / shadowSize) * 2 - 1),
+        offset = (y * shadowSize + x) * 4;
+      pixels[offset + 3] = Math.round(Math.pow(Math.max(0, 1 - radius), 2) * 90);
+    }
+  const texture = new THREE.DataTexture(pixels, shadowSize, shadowSize);
+  texture.needsUpdate = true;
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(DECOR_TYPES[type].radius * 1.4, DECOR_TYPES[type].radius * 1.4),
+    new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.015;
+  group.add(shadow);
   return group;
 }
 /** 飾りの描画と資源を所有し、配置変更は同じオブジェクトへ反映する。 */
@@ -83,16 +129,52 @@ export function createTank(scene) {
   frame.position.set(0, 0.35, -1.7);
   root.add(frame);
   const objects = new Map();
+  let selectedId = null;
+  const ringPoints = Array.from(
+    { length: 64 },
+    (_, i) =>
+      new THREE.Vector3(Math.cos((i / 64) * Math.PI * 2), 0, Math.sin((i / 64) * Math.PI * 2)),
+  );
+  const selectionRing = new THREE.LineLoop(
+    new THREE.BufferGeometry().setFromPoints(ringPoints),
+    new THREE.LineBasicMaterial({
+      color: 0xffe7a3,
+      transparent: true,
+      opacity: 0.95,
+      depthTest: false,
+    }),
+  );
+  selectionRing.renderOrder = 3;
+  selectionRing.visible = false;
+  root.add(selectionRing);
+  function updateSelection() {
+    const object = objects.get(selectedId);
+    selectionRing.visible = !!object;
+    if (object) {
+      selectionRing.position.copy(object.position);
+      selectionRing.position.y += 0.035;
+      selectionRing.scale.setScalar(
+        DECOR_TYPES[object.userData.type].radius * object.scale.x * 1.12,
+      );
+    }
+  }
   function remove(object) {
     const materials = new Set();
     object.traverse((part) => {
       part.geometry?.dispose();
       if (part.material) materials.add(part.material);
     });
-    for (const material of materials) material.dispose();
+    for (const material of materials) {
+      material.map?.dispose();
+      material.dispose();
+    }
     root.remove(object);
   }
   return {
+    highlight(id) {
+      selectedId = id;
+      updateSelection();
+    },
     setBounds(water) {
       frame.scale.set(
         (water.maxX - water.minX) / 6.8,
@@ -130,6 +212,7 @@ export function createTank(scene) {
         object.scale.setScalar(item.scale);
         object.rotation.y = THREE.MathUtils.degToRad(item.rotation);
       }
+      updateSelection();
     },
     update(seconds) {
       for (const object of objects.values())

@@ -151,21 +151,24 @@
         <div id="history-list"></div>
       </div>
     </section>
-    <dialog id="tank-dialog">
+    <dialog id="tank-dialog" aria-labelledby="tank-title">
       <form id="tank-form">
-        <div class="dialog-head"><div><small>MAKE YOUR LITTLE OCEAN</small><h2>自分だけの水槽</h2></div><button type="button" id="close-tank" class="close" aria-label="水槽の編集を閉じる">×</button></div>
-        <p class="note">上から見た図で飾りをドラッグ。大きさと向きも変えられます。保存するまではプレビューです。</p>
-        <details class="tank-basics"><summary>砂・照明・プリセット</summary><label>底砂<select id="tank-sand"><option value="pearl">白い砂</option><option value="gold">金色の砂</option><option value="dark">深い色の砂</option></select></label>
-        <label>配置をプリセットに置き換える<select id="tank-decor"><option value="garden">ゆらめく海藻</option><option value="coral">サンゴの庭</option><option value="rocks">岩の隠れ家</option><option value="minimal">空の水槽</option></select></label>
-        <label>照明<select id="tank-light"><option value="day">澄んだ昼の光</option><option value="sunset">あたたかな夕暮れ</option><option value="moon">青い月明かり</option></select></label>
-        </details><div class="decor-toolbar"><button type="button" data-add-decor="rock">＋岩</button><button type="button" data-add-decor="coral">＋サンゴ</button><button type="button" data-add-decor="kelp">＋海藻</button></div>
-        <div class="decor-toolbar"><button type="button" id="undo-layout" disabled>配置を戻す</button><button type="button" id="redo-layout" disabled>やり直す</button></div>
-        <label class="adult-preview"><input type="checkbox" id="tank-adult-preview" /> 成長後の大きさで確認</label>
-        <p id="tank-space-status" class="note" role="status"></p>
-        <div class="decor-toolbar"><button type="button" id="tank-call">呼んで確認</button><button type="button" id="tank-feed">ごはんで確認</button></div>
-        <div class="map-caption"><span>奥 ↑ · 水槽を上から見る</span><span id="decoration-count"></span></div>
-        <div id="tank-map" role="group" aria-label="飾りを配置する水槽の上面図"></div>
-        <p class="note">↓ 手前 / 飾りを選択して移動。スライダーと矢印キーでも調整できます。</p>
+        <div class="tank-editor-head">
+          <div class="dialog-head"><div><small>MY LITTLE OCEAN</small><h2 id="tank-title">自分だけの水槽</h2></div><button type="button" id="close-tank" class="close" aria-label="水槽の編集を閉じる">×</button></div>
+          <div class="tank-tabs" role="tablist" aria-label="水槽の編集項目">
+            <button type="button" id="tab-layout" role="tab" aria-selected="true" aria-controls="tank-layout-panel" data-tank-tab="layout">配置</button>
+            <button type="button" id="tab-mood" role="tab" aria-selected="false" aria-controls="tank-mood-panel" data-tank-tab="mood" tabindex="-1">砂と光</button>
+            <button type="button" id="tab-swim" role="tab" aria-selected="false" aria-controls="tank-swim-panel" data-tank-tab="swim" tabindex="-1">泳ぎを確認</button>
+          </div>
+        </div>
+        <div class="tank-editor-content">
+          <section id="tank-layout-panel" role="tabpanel" aria-labelledby="tab-layout">
+            <div class="decor-toolbar"><button type="button" data-add-decor="rock">＋岩</button><button type="button" data-add-decor="coral">＋サンゴ</button><button type="button" data-add-decor="kelp">＋海藻</button></div>
+            <div class="map-caption"><span>奥 ↑ · 上から見た水槽</span><span id="decoration-count"></span></div>
+            <div id="tank-map" role="group" aria-label="飾りを配置する水槽の上面図"></div>
+            <div class="decor-toolbar history-toolbar"><button type="button" id="undo-layout" disabled>配置を戻す</button><button type="button" id="redo-layout" disabled>やり直す</button></div>
+            <label class="decor-select-label">選択中の飾り<select id="decor-selection" aria-label="飾りを一覧から選ぶ"></select></label>
+            <p class="note">ドラッグで移動。重なった飾りは一覧から選べます。水槽内の光の輪が目印です。</p>
         <fieldset id="decoration-controls" hidden><legend id="decoration-name"></legend>
           <label>左右 <output id="decor-x-value"></output><input id="decor-x" type="range" min="-2.8" max="2.8" step="0.01" /></label>
           <label>奥・手前 <output id="decor-z-value"></output><input id="decor-z" type="range" min="-4" max="0.6" step="0.01" /></label>
@@ -174,7 +177,23 @@
           <button type="button" id="duplicate-decoration">選んだ飾りを複製</button>
           <button type="button" id="remove-decoration" class="text-button">選んだ飾りを取り除く</button>
         </fieldset>
-        <p id="tank-error" class="error" role="status"></p><button id="save-tank" class="save">この水槽にする</button>
+
+          </section>
+          <section id="tank-mood-panel" role="tabpanel" aria-labelledby="tab-mood" hidden>
+            <p class="note">砂と照明で、水槽の雰囲気を変えよう。</p>
+            <label>底砂<select id="tank-sand"><option value="pearl">白い砂</option><option value="gold">金色の砂</option><option value="dark">深い色の砂</option></select></label>
+            <label>照明<select id="tank-light"><option value="day">澄んだ昼の光</option><option value="sunset">あたたかな夕暮れ</option><option value="moon">青い月明かり</option></select></label>
+            <label>配置をプリセットに置き換える<select id="tank-decor"><option value="garden">ゆらめく海藻</option><option value="coral">サンゴの庭</option><option value="rocks">岩の隠れ家</option><option value="minimal">空の水槽</option></select></label>
+            <p class="note">置き換えた配置も「配置を戻す」で取り消せます。</p>
+          </section>
+          <section id="tank-swim-panel" role="tabpanel" aria-labelledby="tab-swim" hidden>
+            <label class="adult-preview"><input type="checkbox" id="tank-adult-preview" /> 成長後の大きさで確認</label>
+            <p id="tank-space-status" class="note" role="status"></p>
+            <div class="decor-toolbar"><button type="button" id="tank-call">呼んで確認</button><button type="button" id="tank-feed">ごはんで確認</button></div>
+            <p class="note">成長の進み方や保存した姿は変わりません。飾りの間を通れるか、ここで試せます。</p>
+          </section>
+        </div>
+        <div class="tank-editor-footer"><p id="tank-error" class="error" role="status"></p><span id="tank-save-status" role="status">保存済みの水槽</span><button id="save-tank" class="save">保存して閉じる</button></div>
       </form>
     </dialog>
     <dialog id="preferences">

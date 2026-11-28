@@ -4,7 +4,7 @@ const $ = (id) => document.getElementById(id);
 const round = (value) => Math.round(value * 100) / 100;
 
 /** 上面図の操作と編集中の配置を所有する。保存はhome-uiが担当する。 */
-export function createTankEditor(onChange) {
+export function createTankEditor(onChange, onSelection = () => {}) {
   let items = [],
     selected = null,
     dragging = null,
@@ -21,15 +21,24 @@ export function createTankEditor(onChange) {
   }
   $('undo-layout').onclick = () => restore(history.undo(snapshot()));
   $('redo-layout').onclick = () => restore(history.redo(snapshot()));
+  $('decor-selection').onchange = () => {
+    selected = $('decor-selection').value;
+    render();
+  };
   const selectedItem = () => items.find((item) => item.id === selected);
   function render() {
+    const focusedId = map.contains(document.activeElement)
+      ? document.activeElement.dataset.id
+      : null;
     map.replaceChildren();
+    $('decor-selection').replaceChildren();
     for (const item of items) {
       const button = document.createElement('button'),
         shape = DECOR_TYPES[item.type];
       button.type = 'button';
       button.dataset.id = item.id;
       button.setAttribute('aria-label', `${shape.name} ${items.indexOf(item) + 1}`);
+      button.title = button.getAttribute('aria-label');
       button.setAttribute('aria-pressed', String(item.id === selected));
       button.style.left = `${((item.x + 2.8) / 5.6) * 100}%`;
       button.style.top = `${((item.z + 4) / 4.6) * 100}%`;
@@ -42,7 +51,15 @@ export function createTankEditor(onChange) {
         render();
       };
       map.append(button);
+      const option = document.createElement('option');
+      option.value = item.id;
+      option.textContent = `${shape.name} ${items.indexOf(item) + 1}`;
+      $('decor-selection').append(option);
     }
+    $('decor-selection').value = selected ?? '';
+    $('decor-selection').disabled = !items.length;
+    onSelection(selected);
+    if (focusedId) map.querySelector(`[data-id="${focusedId}"]`)?.focus({ preventScroll: true });
     $('undo-layout').disabled = !history.canUndo;
     $('redo-layout').disabled = !history.canRedo;
     $('duplicate-decoration').disabled = items.length >= MAX_DECORATIONS;

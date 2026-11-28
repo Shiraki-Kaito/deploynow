@@ -56,3 +56,28 @@ test('揺れる海藻を含む実形状が回避用の円柱に収まる', () =>
     }
   }
 });
+
+test('選択の輪は移動と削除に追従し、接地影のテクスチャを解放する', () => {
+  const scene = new THREE.Scene(),
+    tank = createTank(scene);
+  const item = { id: 'selected', type: 'rock', x: 1, z: -2, scale: 1, rotation: 0 };
+  tank.set({ decorations: [item] });
+  tank.highlight(item.id);
+  const ring = scene.children[0].children.find((child) => child.isLineLoop);
+  assert.equal(ring.visible, true);
+  assert.equal(ring.position.x, 1);
+  let disposed = 0,
+    textures = 0;
+  scene.traverse((part) => {
+    if (part.material?.map) {
+      textures++;
+      part.material.map.addEventListener('dispose', () => disposed++);
+    }
+  });
+  tank.set({ decorations: [{ ...item, x: 2, scale: 1.5 }] });
+  assert.equal(ring.position.x, 2);
+  tank.set({ decorations: [] });
+  assert.equal(ring.visible, false);
+  assert.equal(disposed, textures);
+  assert.ok(textures > 0);
+});

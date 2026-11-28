@@ -9,10 +9,22 @@ const IS_PRODUCTION = import.meta.env?.PROD === true || process.env.NODE_ENV ===
 export function storageKind() {
   return process.env.DATABASE_URL ? 'postgres' : 'file';
 }
+export function databaseConnectionString(connectionString, password) {
+  const url = new URL(connectionString);
+  if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname) {
+    throw new Error('PostgreSQL接続先の形式が正しくありません。');
+  }
+  // 管理画面では生のパスワードを入力でき、URL用の変換を利用者に要求しない。
+  if (password !== undefined && password !== '') url.password = encodeURIComponent(password);
+  return url.toString();
+}
 async function database() {
   if (pool) return pool;
   const next = new pg.Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: databaseConnectionString(
+      process.env.DATABASE_URL,
+      process.env.DATABASE_PASSWORD,
+    ),
     max: 5,
     connectionTimeoutMillis: 10000,
   });

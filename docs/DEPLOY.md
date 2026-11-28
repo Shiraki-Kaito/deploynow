@@ -10,7 +10,7 @@
 
 1. Supabaseでアカウントとプロジェクトを作成する。パスワード設定・規約同意はユーザー本人が行う。
 2. プロジェクトの **Connect → Session pooler** でPostgreSQLの接続URIを取得する。RESTのプロジェクトURLやanonキーではない。
-3. 接続URIのパスワード部分を設定する。URI内で特別な意味を持つ文字はURLエンコードする。接続情報をチャット、Git、スクリーンショットに載せない。
+3. 接続URIからパスワード部分とその前のコロンを除き、`DATABASE_URL` に設定する。元のパスワードは別の `DATABASE_PASSWORD` に機密情報として登録すると、記号の変換はアプリが行う。パスワード込みの従来形式も利用可能。接続情報をチャット、Git、スクリーンショットに載せない。
 4. アプリは最初の接続時に `ocean_private.ocean_state` を作成する。接続するDBユーザーにスキーマとテーブルの作成権限が必要。
 5. `ocean_private` をSupabaseの **Exposed schemas** へ追加しない。このアプリはサーバーからPostgreSQLへ直接接続し、SupabaseのData APIは使わない。
 
@@ -21,7 +21,7 @@
 1. GitHubから `Shiraki-Kaito/deploynow` を選び、新規プロジェクトを作成する。
 2. フレームワークは **Astro**、ブランチは **main**、ルートディレクトリはリポジトリのルート。
 3. インストール `npm ci --ignore-scripts`、ビルド `npm run build`、出力 `dist`。Node.js対応のAstro設定を使う。
-4. 環境変数に `DATABASE_URL` を登録する。秘密値は管理画面で直接入力する。
+4. 環境変数に `DATABASE_URL` と `DATABASE_PASSWORD` を登録する。パスワードは管理画面で直接入力し、「機密情報として扱う」を有効にする。
 5. `ALLOW_LOCAL_STORE` は未設定または `0`。公開時に `1` にしない。
 6. デプロイして、発行されたHTTPS URLで初回作成・編集保存・再読込を確認する。
 7. 別ブラウザで二匹目を作り、近くの仲間への反映と互いの編集が独立していることを確認する。

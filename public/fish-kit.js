@@ -8520,6 +8520,7 @@ function katakuchiStats() {
 	};
 }
 var FILES = {
+	great_white: "great_white",
 	aji: "aji",
 	seabass: "suzuki",
 	mebaru: "mebaru",
@@ -13557,6 +13558,7 @@ function buildPhotoFishFromPhoto(id, length, batches) {
 	};
 }
 var ALL_SPECIES = [
+    {name: "ホホジロザメ", id: "great_white", en: "Great white shark", lengthCm: [250,600], bodyHeight: .23, cruise: .7, burst: 3, glide: .5, hoverPitch: 0, finFlutter: .002, finFlag: .008, finMove: .15},
 	{
 		"name": "アジ",
 		"id": "aji",

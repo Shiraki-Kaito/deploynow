@@ -29,6 +29,19 @@ export const SPECIES = [
 ];
 const loading = new Map();
 export async function loadActor(id) {
+  // 元ZIPの画像由来モデル。追加種の表示名・保存IDは維持する。
+  if (id === 'great_white') {
+    if (!loading.has(id))
+      loading.set(
+        id,
+        loadFish('/fish/', [id]).catch((error) => {
+          loading.delete(id);
+          throw error;
+        }),
+      );
+    await loading.get(id);
+    return createFish(id, 400);
+  }
   if (EXTRA_SPECIES.some((item) => item.id === id)) return createCreature(id);
   if (!originalIds.includes(id)) throw new Error('未知の生きものです。');
   if (!loading.has(id))

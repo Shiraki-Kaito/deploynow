@@ -22,16 +22,26 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
     if (!pet) return;
     for (const key of ['sand', 'decor', 'light']) $('tank-' + key).value = pet.home[key];
     editor.load(pet.home);
+    $('tank-adult-preview').checked = false;
     $('tank-error').textContent = '';
     $('tank-dialog').showModal();
+    document.body.classList.add('tank-editing');
+    getOcean().setEditing(true);
   };
   $('close-tank').onclick = () => $('tank-dialog').close();
-  $('tank-dialog').addEventListener('close', () =>
-    getOcean().setEnvironment(homeEnvironment(getState().pet)),
-  );
+  $('tank-dialog').addEventListener('close', () => {
+    document.body.classList.remove('tank-editing');
+    getOcean().setEditing(false);
+    getOcean().setAdultPreview(false);
+    getOcean().setEnvironment(homeEnvironment(getState().pet));
+  });
+  $('tank-call').onclick = () => getOcean().previewReaction('call');
+  $('tank-feed').onclick = () => getOcean().previewReaction('feed');
+  $('tank-adult-preview').onchange = () =>
+    getOcean().setAdultPreview($('tank-adult-preview').checked);
   $('tank-form').addEventListener('input', preview);
   $('tank-decor').onchange = () => {
-    editor.load({ decor: $('tank-decor').value });
+    editor.replace({ decor: $('tank-decor').value });
     preview();
   };
   $('tank-form').onsubmit = async (event) => {
@@ -76,7 +86,7 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
         : pet.phase === 'returning'
           ? '水槽へ帰っています'
           : '海へお出かけ中';
-      if (!home) $('activity').textContent = $('home-status').textContent;
+      if (!home && !$('tank-dialog').open) $('activity').textContent = $('home-status').textContent;
       $('home-schedule').textContent = home
         ? `あと約${minutes}分でお出かけ。水の中をタップして遊ぼう。`
         : '帰宅すると、この水槽で一緒に過ごせます。';

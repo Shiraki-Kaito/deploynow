@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createTank } from '../public/js/tank.js';
-import { clearDecorations, swimTarget } from '../public/js/tank-layout.js';
+import { DECOR_TYPES, TANK_FLOOR } from '../public/js/tank-layout.js';
 test('岩・サンゴ・海藻の頂点と外接球は有限で、配置の更新・削除ができる', () => {
   const scene = new THREE.Scene(),
     tank = createTank(scene);
@@ -29,21 +29,30 @@ test('岩・サンゴ・海藻の頂点と外接球は有限で、配置の更�
   });
   assert.equal(meshes, 0);
 });
-test('飾りのすぐ隣のごはん位置へも近づける', () => {
-  const items = [{ id: 'coral', type: 'coral', x: 0, z: 0, scale: 1.8, rotation: 0 }];
-  const clearance = 0.2,
-    target = clearDecorations({ x: 0.1, y: 0.1, z: 0.85 }, items, clearance);
-  let p = { x: -1, y: 0, z: -1 };
-  for (let i = 0; i < 2400; i++) {
-    const next = swimTarget(p, target, items, clearance);
-    p = clearDecorations(
-      Object.fromEntries(['x', 'y', 'z'].map((k) => [k, p[k] + (next[k] - p[k]) * 0.03])),
-      items,
-      clearance,
-    );
+
+test('揺れる海藻を含む実形状が回避用の円柱に収まる', () => {
+  for (const type of Object.keys(DECOR_TYPES)) {
+    const scene = new THREE.Scene(),
+      tank = createTank(scene),
+      shape = DECOR_TYPES[type];
+    tank.set({ decorations: [{ id: 'one', type, x: 0, z: 0, scale: 1, rotation: 125 }] });
+    for (let time = 0; time < 15; time += 0.25) {
+      tank.update(time);
+      scene.updateMatrixWorld(true);
+      scene.traverse((part) => {
+        if (!part.isMesh) return;
+        const vertices = part.geometry.attributes.position;
+        for (let i = 0; i < vertices.count; i++) {
+          const p = new THREE.Vector3()
+            .fromBufferAttribute(vertices, i)
+            .applyMatrix4(part.matrixWorld);
+          assert.ok(
+            Math.hypot(p.x, p.z) <= shape.radius + 1e-6,
+            `${type}: horizontal ${Math.hypot(p.x, p.z)}`,
+          );
+          assert.ok(p.y <= TANK_FLOOR + shape.height + 1e-6, `${type}: vertical ${p.y}`);
+        }
+      });
+    }
   }
-  assert.ok(
-    Math.hypot(p.x - target.x, p.y - target.y, p.z - target.z) < 0.2,
-    JSON.stringify({ p, target }),
-  );
 });

@@ -1095,3 +1095,26 @@ body[data-choosing='true'] > #away-card {
     padding: 18px;
   }
 }
+
+/* 編集時は旅の案内を重ねず、実際の水槽を見ながら配置する。 */
+.tank-editing #away-card,
+.tank-editing .controls,
+.tank-editing .home-panel {
+  visibility: hidden;
+}
+#tank-dialog .adult-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#tank-adult-preview {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+@media (max-width: 650px) {
+  #tank-dialog {
+    margin: auto 12px 12px;
+    max-height: 48dvh;
+  }
+}

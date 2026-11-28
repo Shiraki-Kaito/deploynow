@@ -1,3 +1,4 @@
+import { createLayoutHistory } from './layout-history.js';
 import { DECOR_TYPES, MAX_DECORATIONS, decorationsFor, LAYOUT_BOUNDS } from './tank-layout.js';
 const $ = (id) => document.getElementById(id);
 const round = (value) => Math.round(value * 100) / 100;
@@ -6,8 +7,20 @@ const round = (value) => Math.round(value * 100) / 100;
 export function createTankEditor(onChange) {
   let items = [],
     selected = null,
-    dragging = null;
+    dragging = null,
+    dragStart = null;
   const map = $('tank-map');
+  const history = createLayoutHistory();
+  let sliderEditing = false;
+  const snapshot = () => ({ items, selected });
+  const remember = () => history.remember(snapshot());
+  function restore(value) {
+    if (!value) return;
+    ({ items, selected } = value);
+    changed();
+  }
+  $('undo-layout').onclick = () => restore(history.undo(snapshot()));
+  $('redo-layout').onclick = () => restore(history.redo(snapshot()));
   const selectedItem = () => items.find((item) => item.id === selected);
   function render() {
     map.replaceChildren();
@@ -30,6 +43,9 @@ export function createTankEditor(onChange) {
       };
       map.append(button);
     }
+    $('undo-layout').disabled = !history.canUndo;
+    $('redo-layout').disabled = !history.canRedo;
+    $('duplicate-decoration').disabled = items.length >= MAX_DECORATIONS;
     const item = selectedItem();
     $('decoration-controls').hidden = !item;
     $('decoration-count').textContent = `${items.length} / ${MAX_DECORATIONS} 個`;
@@ -62,18 +78,46 @@ export function createTankEditor(onChange) {
         scale: 1,
         rotation: 0,
       };
+      remember();
       items.push(item);
       selected = item.id;
       changed();
     };
-  for (const key of ['x', 'z', 'scale', 'rotation'])
+  for (const key of ['x', 'z', 'scale', 'rotation']) {
+    $('decor-' + key).onchange = () => {
+      sliderEditing = false;
+    };
     $('decor-' + key).oninput = () => {
       const item = selectedItem();
       if (!item) return;
+      if (!sliderEditing) {
+        remember();
+        sliderEditing = true;
+      }
       item[key] = Number($('decor-' + key).value);
       changed();
     };
+  }
+  $('duplicate-decoration').onclick = () => {
+    const source = selectedItem();
+    if (!source || items.length >= MAX_DECORATIONS) return;
+    remember();
+    const item = {
+      ...source,
+      id: crypto.randomUUID(),
+      x: round(
+        Math.min(LAYOUT_BOUNDS.maxX, source.x + (source.x > LAYOUT_BOUNDS.maxX - 0.4 ? -0.4 : 0.4)),
+      ),
+      z: round(
+        Math.max(LAYOUT_BOUNDS.minZ, source.z + (source.z < LAYOUT_BOUNDS.minZ + 0.4 ? 0.4 : -0.4)),
+      ),
+    };
+    items.push(item);
+    selected = item.id;
+    changed();
+  };
   $('remove-decoration').onclick = () => {
+    remember();
     items = items.filter((item) => item.id !== selected);
     selected = items.at(-1)?.id ?? null;
     changed();
@@ -83,12 +127,17 @@ export function createTankEditor(onChange) {
     if (!button) return;
     event.preventDefault();
     selected = button.dataset.id;
+    dragStart = structuredClone(snapshot());
     dragging = event.pointerId;
     map.setPointerCapture(event.pointerId);
     render();
   });
   map.addEventListener('pointermove', (event) => {
     if (dragging !== event.pointerId) return;
+    if (dragStart) {
+      history.remember(dragStart);
+      dragStart = null;
+    }
     const item = selectedItem(),
       rect = map.getBoundingClientRect();
     item.x = round(
@@ -107,12 +156,40 @@ export function createTankEditor(onChange) {
   });
   const stop = () => {
     dragging = null;
+    dragStart = null;
   };
   map.addEventListener('pointerup', stop);
   map.addEventListener('pointercancel', stop);
   map.addEventListener('lostpointercapture', stop);
+  map.addEventListener('keydown', (event) => {
+    const moves = {
+      ArrowLeft: [-0.1, 0],
+      ArrowRight: [0.1, 0],
+      ArrowUp: [0, -0.1],
+      ArrowDown: [0, 0.1],
+    };
+    const move = moves[event.key],
+      button = event.target.closest('[data-id]');
+    if (!move || !button) return;
+    event.preventDefault();
+    selected = button.dataset.id;
+    const item = selectedItem();
+    remember();
+    item.x = round(Math.max(LAYOUT_BOUNDS.minX, Math.min(LAYOUT_BOUNDS.maxX, item.x + move[0])));
+    item.z = round(Math.max(LAYOUT_BOUNDS.minZ, Math.min(LAYOUT_BOUNDS.maxZ, item.z + move[1])));
+    changed();
+    map.querySelector(`[data-id="${selected}"]`).focus();
+  });
   return {
+    replace(home) {
+      remember();
+      items = structuredClone(decorationsFor(home));
+      selected = items[0]?.id ?? null;
+      changed();
+    },
     load(home) {
+      history.reset();
+      sliderEditing = false;
       items = structuredClone(decorationsFor(home));
       selected = items[0]?.id ?? null;
       render();

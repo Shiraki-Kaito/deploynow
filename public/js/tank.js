@@ -93,6 +93,18 @@ export function createTank(scene) {
     root.remove(object);
   }
   return {
+    setBounds(water) {
+      frame.scale.set(
+        (water.maxX - water.minX) / 6.8,
+        (water.maxY - TANK_FLOOR) / 4.3,
+        (water.maxZ - water.minZ) / 5.8,
+      );
+      frame.position.set(
+        (water.maxX + water.minX) / 2,
+        (water.maxY + TANK_FLOOR) / 2,
+        (water.maxZ + water.minZ) / 2,
+      );
+    },
     set(home) {
       const items = decorationsFor(home),
         ids = new Set(items.map((item) => item.id));

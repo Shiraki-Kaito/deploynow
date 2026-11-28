@@ -1550,3 +1550,106 @@ body[data-choosing='true'] > #away-card {
     top: 60%;
   }
 }
+/* 横向きのスマートフォンは、上部の左右と下部へ操作を分ける。 */
+@media (min-width: 651px) and (max-width: 1000px) and (max-height: 500px) {
+  header {
+    inset: 16px 18px auto;
+  }
+  header .eyebrow,
+  .sea-note,
+  footer #connection-status {
+    display: none;
+  }
+  header > div:first-child {
+    max-width: 220px;
+  }
+  .pet-title {
+    font-size: 26px;
+  }
+  .growth-label,
+  .location {
+    font-size: 10px;
+    margin-top: 5px;
+  }
+  .main-nav {
+    top: auto;
+    right: auto;
+    left: 50%;
+    bottom: 10px;
+    transform: translateX(-50%);
+  }
+  .main-nav button {
+    padding: 9px 15px;
+    font-size: 12px;
+  }
+  .home-panel {
+    top: 76px;
+    right: 18px;
+    bottom: auto;
+    left: auto;
+    width: 180px;
+    padding: 9px;
+  }
+  .home-panel :is(small, strong, p) {
+    display: none;
+  }
+  .home-panel button {
+    margin: 3px 0;
+    min-height: 36px;
+  }
+  .nearby-pill {
+    top: 182px;
+    bottom: auto;
+    right: 18px;
+    font-size: 10px;
+    padding: 8px 12px;
+  }
+  .controls {
+    right: 18px;
+    left: auto;
+    bottom: 65px;
+    transform: none;
+    padding: 4px 8px;
+    gap: 2px;
+  }
+  .controls button {
+    width: 65px;
+  }
+  footer {
+    left: 18px;
+    right: auto;
+    bottom: 65px;
+  }
+  .view-actions {
+    gap: 2px;
+  }
+  .view-actions button {
+    padding: 8px;
+    font-size: 11px;
+  }
+  .away-card {
+    width: min(290px, calc(100vw - 420px));
+    top: 47%;
+    max-height: calc(100dvh - 100px);
+    overflow: auto;
+    padding: 16px;
+  }
+  .away-wave,
+  .away-card small {
+    display: none;
+  }
+  .away-card h2 {
+    margin: 5px 0;
+    font-size: 18px;
+  }
+  .away-card p {
+    margin: 8px 0;
+  }
+  body:has(#away-card:not([hidden])) .controls {
+    display: none;
+  }
+  .greeting {
+    top: 73%;
+    font-size: 12px;
+  }
+}

@@ -138,3 +138,43 @@ test('サンゴを18個置いても静止部分と影は各1メッシュで、�
   assert.equal(solid, 18);
   assert.equal(shadows, 18);
 });
+
+test('最大配置を繰り返し編集しても、移動は資源を再利用し削除時に全て解放する', () => {
+  const scene = new THREE.Scene(),
+    tank = createTank(scene);
+  const fixedChildren = scene.children[0].children.length;
+  for (let cycle = 0; cycle < 12; cycle++) {
+    const decorations = Array.from({ length: 18 }, (_, i) => ({
+      id: `item-${i}`,
+      type: ['rock', 'coral', 'kelp'][(i + cycle) % 3],
+      x: (i % 6) - 2.5,
+      z: -Math.floor(i / 6),
+      scale: 1,
+      rotation: i * 15,
+    }));
+    tank.set({ decorations });
+    const resources = new Set();
+    const ornaments = scene.children[0].children.slice(fixedChildren);
+    for (const object of ornaments)
+      object.traverse((part) => {
+        if (part.geometry) resources.add(part.geometry);
+        if (part.material) resources.add(part.material);
+        if (part.material?.map) resources.add(part.material.map);
+      });
+    const disposed = new Map();
+    for (const resource of resources)
+      resource.addEventListener('dispose', () =>
+        disposed.set(resource, (disposed.get(resource) || 0) + 1),
+      );
+    tank.set({
+      decorations: decorations.map((item) => ({ ...item, scale: 1.5, z: item.z - 0.2 })),
+    });
+    tank.update(cycle);
+    assert.deepEqual(scene.children[0].children.slice(fixedChildren), ornaments);
+    assert.equal(disposed.size, 0, '移動・拡大では描画資源を破棄しない');
+    tank.set({ decorations: [] });
+    assert.equal(scene.children[0].children.length, fixedChildren);
+    assert.equal(disposed.size, resources.size);
+    for (const count of disposed.values()) assert.equal(count, 1);
+  }
+});

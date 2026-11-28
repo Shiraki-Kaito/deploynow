@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { sharkProfile, photoMotionProfile, photoMouthAngle } from "./js/photo-motion.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import "three/addons/utils/BufferGeometryUtils.js";
 var SNOUT$3 = .47;
@@ -8807,6 +8808,7 @@ var UPPER_N = 20;
 var SWIM_HEAD = `
 uniform float uTime, uSnout, uLen, uLam, uBreath, uSwimAmp, uPectRest, uLookAt, uGill, uMouth, uFloor;
 uniform float uVerticalSwim, uMarineKind;
+uniform float uShark;
 uniform vec2 uEyeBulge;
 uniform float uEyeTurn;
 uniform vec4 uMouthShape, uMouthUpper;
@@ -8936,6 +8938,13 @@ if (part == 4.0 && uPectNew.x > 0.0) {
   mat3 Rall = Rab * Rdn;
   fishP = piv + Rall * q;
   objectNormal = Rall * (Rfe * objectNormal);
+} else if (part == 4.0 && uShark > 0.5) {
+  // すでに側方へ張り出した胸びれを、付け根で小さく傾けて操舵する。
+  float sd = sign(piv.z);
+  float pitch = 0.035 * sin(uTime * 1.7 - fw * 0.6) + 0.12 * uFinMove.w * sd;
+  pitch += 0.06 * clamp(uFinMove2.y, -0.6, 0.5);
+  pitch = clamp(pitch, -0.12, 0.12);
+  R = rotAxis(vec3(1.0, 0.0, 0.0), -sd * fw * pitch);
 } else if (part == 4.0) {
   float sd = sign(piv.z);
   float psi = 6.2831853 * (fs4.x + (sd > 0.0 ? 0.0 : uPect2.z)) - fw * 0.9 - 1.5707963;
@@ -8984,11 +8993,13 @@ if (finH != 0.0 && part != 4.0 && flutter.z >= 0.0) {
   float mph = 6.2831853 * (mhz * uFinMove.x + fishHash(mid * 3.0 + uFlut.w * 5.0));
   float side = finH > 0.0 ? 1.0 : -1.0;
   float tilt = side * (uFinMove.y * (sin(mph) + 0.5 * sin(2.3 * mph + 1.1)) + uFinMove.w);
+  tilt *= mix(1.0, 0.15, uShark);
   float fhz = mix(0.2, 0.6, fishHash(mid * 9.0 + uFlut.w * 13.0));
   float fph = 6.2831853 * (fhz * uFinMove.x + fishHash(mid * 4.0 + uFlut.w * 3.0));
   float fold = uFinMove.z + uFinMove2.x * (0.7 * sin(fph) + 0.3 * sin(2.6 * fph + 0.8));
   fold += uFinMove2.z * finWhim(mid + uFlut.w * 3.1, uFinMove.x);
   fold = clamp(fold, 0.0, 1.0) * uFinMove2.w;
+  fold *= mix(1.0, 0.08, uShark);
   float h = abs(finH);
   vec3 base = vec3(fishP.x, fishP.y - finH, fishP.z);
   vec2 ray = vec2(-h * sin(fold), finH * cos(fold));
@@ -9159,6 +9170,7 @@ function swimMaterial(a, instanced = false) {
 		uLen: { value: swim.length },
 		uVerticalSwim: { value: swim.vertical ? 1 : 0 },
 		uMarineKind: { value: swim.kind ?? 0 },
+		uShark: { value: a.shark ? 1 : 0 },
 		uLam: { value: swim.lambda },
 		uSwimAmp: { value: swim.amp },
 		uEnv: { value: new THREE.Vector3(...env) },
@@ -9201,7 +9213,7 @@ function swimMaterial(a, instanced = false) {
 		uMouthClose: { value: mouth?.close ?? 0 },
 		uEye: { value: eye ? new THREE.Vector4(eye.x, eye.y, eye.z, 1) : new THREE.Vector4() },
 		uEyeBulge: { value: eye && !swim.crafted ? new THREE.Vector2(1.1, .0012) : new THREE.Vector2(1, 0) },
-		uEyeTurn: { value: swim.crafted ? .4 : 1 },
+		uEyeTurn: { value: a.shark ? .15 : swim.crafted ? .4 : 1 },
 		uHeadOn: { value: photos ? 1 : 0 },
 		uHeadTex: { value: photos?.head ?? blankTexture() },
 		uCoverTex: { value: photos?.cover ?? blankTexture() },
@@ -13398,6 +13410,7 @@ async function loadOne(loader, base, id, file, loSuffix = "_lo", key = id, needL
 		}
 		const foldMax = FOLD_MAX[id] ?? 1.1;
 		assets.set(key, {
+			shark: sharkProfile(id),
 			hi: hi.geometry,
 			lo: lo?.geometry ?? null,
 			map,
@@ -14182,6 +14195,10 @@ var FishActor = class {
 	finPect = .12;
 	gillPhase = Math.random() * 10;
 	mouthOpen = 0;
+	motionTime = 0;
+	shark = null;
+	photoMotion = null;
+	photoMouthOpen = 0;
 	shakePhase = Math.random() * 10;
 	shakeAmp = 0;
 	shakeAngle = 0;
@@ -14208,6 +14225,15 @@ var FishActor = class {
 		if (!mesh) throw new Error(`fish not loaded: ${id} (call loadFish first)`);
 		this.mesh = mesh;
 		this.p = paramsOf(id);
+		this.shark = sharkProfile(id);
+		this.photoMotion = photoMotionProfile(id);
+		if (this.shark) {
+			this.p.glide = .05;
+			this.p.finFlutter *= .25;
+			this.p.finFlag *= .25;
+			this.style.neckFlex = .25;
+			this.style.bodyBend = .6;
+		}
 		this.crafted = isCraftedFish(id);
 		this.floorY = -this.length * this.p.bodyHeight * .2;
 		this.body.add(mesh.root);
@@ -14216,6 +14242,7 @@ var FishActor = class {
 	setMotion(m) {
 		if (m === this.motion) return;
 		this.motion = m;
+		this.motionTime = 0;
 		this.flop = 2.4;
 	}
 	setDetail(d) {
@@ -14237,6 +14264,7 @@ var FishActor = class {
 		const st = this.style;
 		const lure = ON_LINE.has(m) || m === "landed";
 		this.time += dt;
+		this.motionTime += dt;
 		const drive = this.drive;
 		if (!lure) {
 			const want = drive ? Math.max(0, drive.speed) : m === "swim" || m === "turn" ? p.cruise : m === "power" ? p.burst : 0;
@@ -14325,6 +14353,8 @@ var FishActor = class {
 			freq = THREE.MathUtils.lerp(freq, shakeHz, lock);
 			amp *= 1 + .6 * lock;
 		}
+		if (this.photoMotion) freq *= this.photoMotion.frequency;
+		if (this.shark) amp *= .82;
 		this.phase += dt * Math.PI * 2 * freq;
 		if (lock > 0) {
 			const d = this.shakePhase + st.tailOffset - this.phase;
@@ -14370,6 +14400,11 @@ var FishActor = class {
 			const aloft = m === "air";
 			this.mesh.gill(gill * st.gill * (aloft ? st.airGill : 1));
 			this.mesh.mouth(this.mouthOpen * st.mouth * (aloft ? st.airMouth : 1));
+		}
+		if (this.photoMotion?.feeding) {
+			const target = photoMouthAngle(this.photoMotion, m, this.motionTime, this.time * 1.4);
+			this.photoMouthOpen += (target - this.photoMouthOpen) * (1 - Math.exp(-dt * 9));
+			this.mesh.mouth(this.photoMouthOpen);
 		}
 		this.mesh.lookAtViewer(m === "air" || m === "landed" ? this.gaze.update(dt) : 0);
 		let bend = -this.turn / Math.max(this.speed, .15, .5 * L);

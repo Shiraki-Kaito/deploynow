@@ -104,9 +104,32 @@ document.querySelector('#run').onclick = async () => {
           renderer.render(scene, camera);
           const after = pixels();
           const changed = change(before, after);
-          const valid = finite(actor) && changed > 2;
-          records.push({ id: species.id, detail, motion, changed, valid });
-          if (!valid) failures.push(`${species.id}/${detail}/${motion}: 描画変化=${changed}`);
+          let mouthMin = null,
+            mouthMax = null,
+            mouthValid = true;
+          if (actor.photoMotion?.feeding) {
+            mouthMin = Infinity;
+            mouthMax = 0;
+            // 目標値だけでなく、補間後にシェーダーへ渡る角度を2周期以上検査する。
+            for (let sample = 0; sample < 360; sample++) {
+              actor.update(1 / 60);
+              const angle = actor.mesh.uniforms.uMouth.value;
+              mouthMin = Math.min(mouthMin, angle);
+              mouthMax = Math.max(mouthMax, angle);
+            }
+            mouthValid =
+              Number.isFinite(mouthMin) &&
+              mouthMin >= 0 &&
+              mouthMax <= actor.photoMotion.feeding + 1e-6;
+            if (motion === 'swim' || motion === 'hover') mouthValid &&= mouthMax < 0.06;
+            if (motion === 'bite') mouthValid &&= mouthMax > 0.12 && mouthMin < 0.06;
+          }
+          const valid = finite(actor) && changed > 2 && mouthValid;
+          records.push({ id: species.id, detail, motion, changed, mouthMin, mouthMax, valid });
+          if (!valid)
+            failures.push(
+              `${species.id}/${detail}/${motion}: 描画変化=${changed}, 開口検査=${mouthValid}`,
+            );
           if (index < 8 && detail === 'high' && motion === 'swim') {
             const figure = document.createElement('figure');
             const image = new Image();

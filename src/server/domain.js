@@ -3,6 +3,7 @@ import {
   DEFAULT_TANK,
   TANK_OPTIONS,
   HOME_STAY_MS,
+  MIN_TRIP_MS,
   MAX_TRIP_MS,
 } from '../../public/js/life.js';
 import mask from '../../public/ocean-grid.json' with { type: 'json' };
@@ -309,7 +310,7 @@ export function setDestination(pet, input, now) {
   addHistory(pet, { type: 'departure', at: now, text: `${selected.name}へ向かっています。` });
   pet.revision++;
 }
-function redirect(pet, point, destination, now) {
+function redirect(pet, point, destination, now, timeScale = 1) {
   const from = positionOnJourney(pet.journey, now);
   try {
     // いまの海上区間の端を経由するため、行き先変更で位置が瞬間移動しない。
@@ -328,7 +329,7 @@ function redirect(pet, point, destination, now) {
       ...planned,
       points,
       ...metrics,
-      durationMs: Math.min(MAX_TRIP_MS, metrics.durationMs),
+      durationMs: Math.max(MIN_TRIP_MS, Math.min(MAX_TRIP_MS, metrics.durationMs * timeScale)),
     };
   } catch (error) {
     throw new InputError(error.message);
@@ -368,7 +369,10 @@ export function setHome(pet, input, now) {
 export function returnHome(pet, now) {
   ensureHome(pet);
   if (pet.phase !== 'home') {
-    redirect(pet, pet.home.point, '自分の水槽', now);
+    // 長い往路をゲーム時間へ圧縮した速さを、呼び戻した帰路にも引き継ぐ。
+    const weightedTime = pet.journey.cumulative.at(-1);
+    const timeScale = weightedTime > 0 ? Math.min(1, pet.journey.durationMs / weightedTime) : 1;
+    redirect(pet, pet.home.point, '自分の水槽', now, timeScale);
     pet.phase = 'returning';
     addHistory(pet, { type: 'home', at: now, text: '呼びかけに気づいて、水槽へ帰っています。' });
   } else pet.journey = restingJourney(pet.home.point, now);

@@ -2,6 +2,8 @@
 export const GROWTH_DAYS = 30;
 export const DAY_MS = 86400000;
 export const HOME_STAY_MS = 30 * 60000;
+// ごく近い移動も、地図上で泳ぐ様子を見られる長さを残す。
+export const MIN_TRIP_MS = 60000;
 export const MAX_TRIP_MS = 15 * 60000;
 export const TANK_OPTIONS = Object.freeze({
   sand: ['pearl', 'gold', 'dark'],

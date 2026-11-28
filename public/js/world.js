@@ -1,4 +1,5 @@
 // 座標は [経度, 緯度]。実測海況ではなく、体験用の表層海流・旅行モデル。
+import { MIN_TRIP_MS } from './life.js';
 export const SEA_PLACES = [
   { id: 'okinawa', name: '沖縄の海', point: [129, 25], biome: 'reef' },
   { id: 'palau', name: 'パラオの海', point: [135, 8], biome: 'reef' },
@@ -232,7 +233,7 @@ export function routeMetrics(points) {
     // 旅を楽しめる速さの暫定値。現実の遊泳速度ではない。
     cumulative.push(cumulative.at(-1) + (segment / (1200 * (1 + 0.25 * flow))) * 3600000);
   }
-  return { distanceKm: distance, cumulative, durationMs: Math.max(60000, cumulative.at(-1)) };
+  return { distanceKm: distance, cumulative, durationMs: Math.max(MIN_TRIP_MS, cumulative.at(-1)) };
 }
 export function positionOnJourney(journey, now) {
   const elapsed = Math.max(0, now - journey.startedAt);
@@ -289,7 +290,7 @@ export function oceanRoute(mask, from, to) {
     goal = nearestWaterCell(mask, to);
   if (start < 0 || goal < 0)
     throw new Error('この場所の海上経路を見つけられません。別の海を選んでください。');
-  if (start === goal) return [[...from], gridPoint(mask, goal)];
+  if (start === goal) return [[...from], [...to]];
   const open = new Set([start]),
     parent = new Map(),
     cost = new Map([[start, 0]]),
@@ -310,6 +311,9 @@ export function oceanRoute(mask, from, to) {
         route.unshift(gridPoint(mask, node));
         node = parent.get(node);
       }
+      // 格子は海上の通り道。出発点と到着点を丸めて位置を飛ばさない。
+      if (distanceKm(from, route[0]) > 0.001) route.unshift([...from]);
+      if (distanceKm(to, route.at(-1)) > 0.001) route.push([...to]);
       return route;
     }
     open.delete(node);

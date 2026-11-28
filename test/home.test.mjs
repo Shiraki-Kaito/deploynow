@@ -70,6 +70,24 @@ test('古い保存データには旅と外見を保ってホームを追加す�
   assert.equal(pet.phase, 'outbound');
   assert.deepEqual(pet.journey, journey);
 });
+
+test('出発直後の呼び戻しは往路の速さを保ち、水槽の座標まで泳ぐ', () => {
+  for (const elapsed of [0, 10000, 60000, 120000]) {
+    const pet = createPet('short-return', 0);
+    setDestination(pet, { place: 'hawaii' }, 0);
+    const before = positionOnJourney(pet.journey, elapsed);
+    returnHome(pet, elapsed);
+    assert.ok(distanceKm(positionOnJourney(pet.journey, elapsed), before) < 0.001);
+    assert.ok(distanceKm(pet.journey.points.at(-1), pet.home.point) < 0.001);
+    assert.ok(pet.journey.durationMs >= 60000);
+    assert.ok(pet.journey.durationMs <= Math.max(60000, elapsed * 2));
+    const arrival = elapsed + pet.journey.durationMs;
+    const justBefore = positionOnJourney(pet.journey, arrival - 1);
+    advancePet(pet, arrival);
+    assert.equal(pet.phase, 'home');
+    assert.ok(distanceKm(justBefore, positionOnJourney(pet.journey, arrival)) < 0.1);
+  }
+});
 test('旧版の長い旅は現在地と経路を保ち、新しい移動時間へ切り替わる', () => {
   const pet = createPet('legacy-duration', 0);
   setDestination(pet, { place: 'hawaii' }, 0);

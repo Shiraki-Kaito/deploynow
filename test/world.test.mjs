@@ -26,6 +26,8 @@ test('全16海域の組合せで海上セルを通る経路がある', () => {
     for (const to of SEA_PLACES) {
       const points = oceanRoute(mask, from.point, to.point);
       assert.ok(points.length >= 2);
+      assert.ok(distanceKm(points[0], from.point) < 0.001);
+      assert.ok(distanceKm(points.at(-1), to.point) < 0.001);
       for (let i = 1; i < points.length; i++) {
         const a = nearestWaterCell(mask, points[i - 1]),
           b = nearestWaterCell(mask, points[i]);

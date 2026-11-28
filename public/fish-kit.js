@@ -8520,6 +8520,7 @@ function katakuchiStats() {
 	};
 }
 var FILES = {
+	reef_shark: "reef_shark", hammerhead: "hammerhead", whale_shark: "whale_shark", zebra_shark: "zebra_shark", humpback: "humpback", manta: "manta", jellyfish: "jellyfish",
 	great_white: "great_white",
 	aji: "aji",
 	seabass: "suzuki",
@@ -8805,6 +8806,7 @@ var MOUTH_N = 8;
 var UPPER_N = 20;
 var SWIM_HEAD = `
 uniform float uTime, uSnout, uLen, uLam, uBreath, uSwimAmp, uPectRest, uLookAt, uGill, uMouth, uFloor;
+uniform float uVerticalSwim, uMarineKind;
 uniform vec2 uEyeBulge;
 uniform float uEyeTurn;
 uniform vec4 uMouthShape, uMouthUpper;
@@ -9060,7 +9062,11 @@ if (uNeck.x != 0.0) {
 }
 float fd = (lieH(fs + 0.002, cyc, amp) - lieH(fs - 0.002, cyc, amp)) / 0.004 * (-1.0 / uLen);
 float bx = (fs - 0.35) * uLen;
-fishP.z += lieH(fs, cyc, amp) + 0.5 * bend * bx * bx;
+float bodyWave = lieH(fs, cyc, amp);
+fishP.y += bodyWave * uVerticalSwim;
+fishP.z += bodyWave * (1.0 - uVerticalSwim) + 0.5 * bend * bx * bx;
+objectNormal.x -= fd * objectNormal.y * uVerticalSwim;
+fd *= 1.0 - uVerticalSwim;
 if (uBend2.x != 0.0) {
   float tx = max(0.0, fs - uBend2.y) * uLen;
   fishP.z += 0.5 * uBend2.x * tx * tx;
@@ -9075,6 +9081,28 @@ float sx = 0.35 * uLen;
 fishP.z += 0.5 * uNeck.w * (bx * bx - sx * sx);
 fd -= uNeck.w * bx;
 objectNormal = normalize(vec3(objectNormal.x - fd * objectNormal.z, objectNormal.y, objectNormal.z));
+// 写真由来の翼・傘には、魚の尾とは異なる泳動を適用する。
+if (uMarineKind > 1.5 && uMarineKind < 2.5) {
+  float span = abs(position.z) / uLen;
+  float phase = 6.2831853 * (cyc - fs * 0.25);
+  float wing = pow(clamp(span * 1.8, 0.0, 1.0), 1.5);
+  fishP.y += uLen * wing * (0.16 + 0.10 * amp) * sin(phase);
+  float slope = sign(position.z) * wing * 0.8 * sin(phase);
+  objectNormal = normalize(vec3(objectNormal.x, objectNormal.y, objectNormal.z - slope * objectNormal.y));
+  float cephalic = smoothstep(0.22, 0.46, position.x / uLen);
+  fishP.z += sign(position.z) * cephalic * uLen * 0.018 * sin(uTime * 2.5);
+}
+if (uMarineKind > 2.5) {
+  float pulse = 0.5 + 0.5 * sin(6.2831853 * cyc);
+  float bell = smoothstep(-0.015 * uLen, 0.02 * uLen, position.y);
+  float radial = 1.0 - (0.07 + 0.10 * amp) * pulse * bell;
+  fishP.xz = position.xz * radial;
+  fishP.y = position.y * (1.0 + 0.18 * pulse * bell);
+  float arm = clamp(-position.y / uLen, 0.0, 1.0);
+  fishP.x += arm * uLen * 0.035 * sin(uTime * 2.3 - arm * 5.0);
+  fishP.z += arm * uLen * 0.035 * cos(uTime * 1.9 - arm * 4.0);
+  objectNormal = normalize(vec3(objectNormal.x / radial, objectNormal.y / (1.0 + 0.18 * pulse * bell), objectNormal.z / radial));
+}
 `;
 var FISH_LOOK = {
 	day: {
@@ -9129,6 +9157,8 @@ function swimMaterial(a, instanced = false) {
 		uTime: { value: 0 },
 		uSnout: { value: swim.snout },
 		uLen: { value: swim.length },
+		uVerticalSwim: { value: swim.vertical ? 1 : 0 },
+		uMarineKind: { value: swim.kind ?? 0 },
 		uLam: { value: swim.lambda },
 		uSwimAmp: { value: swim.amp },
 		uEnv: { value: new THREE.Vector3(...env) },
@@ -9187,7 +9217,10 @@ function swimMaterial(a, instanced = false) {
 		roughness: .4,
 		metalness: 0,
 		side: THREE.DoubleSide,
-		alphaTest: .5
+		alphaTest: .5,
+		transparent: swim.kind === 3,
+		opacity: swim.kind === 3 ? .72 : 1,
+		depthWrite: swim.kind !== 3
 	});
 	m.onBeforeCompile = (sh) => {
 		Object.assign(sh.uniforms, u, lookU);
@@ -12324,6 +12357,7 @@ function polyInside(poly, x, y) {
 	return inside ? d : -d;
 }
 function flattenAhead(geo, m, length) {
+	if (m.preserveSnout) return;
 	const pos = geo.getAttribute("position");
 	const fin = geo.getAttribute("_fin");
 	if (m.close > 0 || !pos || !fin) return;
@@ -12748,7 +12782,9 @@ function addUpperJawPlate(geo, m, length) {
 	});
 }
 var partOf = (fin, i) => Math.round(fin.getX(i));
-function fixFinEdges(geo, texHeight) {
+// marine.py: 通常1024pxの右に、尾の写真512pxを追加する。
+var HORIZONTAL_TAIL_ATLAS_START = 1024 / (1024 + 512);
+function fixFinEdges(geo, texHeight, horizontalTailAtlas = false) {
 	const fin = geo.getAttribute("_fin");
 	const uv = geo.getAttribute("uv");
 	if (!fin || !uv) return;
@@ -12757,6 +12793,7 @@ function fixFinEdges(geo, texHeight) {
 	const minV = bodyV + 4 / texHeight;
 	const maxV = bodyV - 1 / texHeight;
 	for (let i = 0; i < uv.count; i++) {
+		if (horizontalTailAtlas && uv.getX(i) >= HORIZONTAL_TAIL_ATLAS_START) continue;
 		const p = partOf(fin, i);
 		if (p !== 0 && p !== 6 && p !== 7 && uv.getY(i) < minV) uv.setY(i, minV);
 		if (p === 0 && uv.getY(i) > maxV) uv.setY(i, maxV);
@@ -13237,6 +13274,16 @@ function photoFishFiles() {
 	return { ...FILES };
 }
 var FIXED_SUFFIX = "_lo3";
+// 追加種は閉じた口の画素指定から作る。既存の開口写真用データとは区別する。
+function photoMouth(swim) {
+	const mouth = swim.mouth;
+	if (!mouth || mouth.upper) return mouth;
+	const lip = mouth.lowerLip;
+	const front = Math.max(swim.snout, ...lip.map(p => p[0]));
+	const top = Math.max(...lip.map(p => p[1])) + swim.length * .25;
+	return {...mouth, preserveSnout: true, jawEdge: lip,
+		upper: [[front, top], [mouth.joint[0], top], ...lip, [front, lip.at(-1)[1]] ]};
+}
 var OWN_FIXED_TEXTURE = new Set(["seabass"]);
 async function loadOne(loader, base, id, file, loSuffix = "_lo", key = id, needLo = false, fixed = false) {
 	try {
@@ -13262,11 +13309,12 @@ async function loadOne(loader, base, id, file, loSuffix = "_lo", key = id, needL
 			for (let i = 0; i < uvs.count; i++) if (partOf(fin, i) === 0) bodyV = Math.max(bodyV, uvs.getY(i));
 		}
 		const crafted = !!swim.crafted;
-		const map = shared ?? (crafted ? photo : fillFinBases(hi.geometry, photo, swim.length, bodyV + 4 / texHeight, TAIL_TAPER[id] ?? 0));
-		const mouth = fixed ? null : swim.mouth ?? MOUTHS[id] ?? null;
+		// 水平尾の独立した写真領域には、側面のひれ根元用の塗り足しを適用しない。
+		const map = shared ?? (crafted || swim.vertical ? photo : fillFinBases(hi.geometry, photo, swim.length, bodyV + 4 / texHeight, TAIL_TAPER[id] ?? 0));
+		const mouth = fixed ? null : photoMouth(swim) ?? MOUTHS[id] ?? null;
 		for (const g of lo ? [hi.geometry, lo.geometry] : [hi.geometry]) {
 			if (!crafted) {
-				fixFinEdges(g, texHeight);
+				fixFinEdges(g, texHeight, swim.vertical);
 				if (!fixed || g !== hi.geometry) roundSnout(g, swim.length);
 				thinTailEnd(g, swim.length);
 				reachTailIntoBody(g, swim.length);
@@ -13364,7 +13412,9 @@ async function loadOne(loader, base, id, file, loSuffix = "_lo", key = id, needL
 			fileTris,
 			tailFlutter: fixed
 		});
-	} catch {}
+	} catch (error) {
+		throw new Error(`魚モデル ${id} の読み込み処理に失敗: ${error.message}`, { cause: error });
+	}
 }
 function first(gltf) {
 	let mesh = null;
@@ -13558,6 +13608,12 @@ function buildPhotoFishFromPhoto(id, length, batches) {
 	};
 }
 var ALL_SPECIES = [
+    ...[
+        ["reef_shark", "ツマグロ", 160, .7, 3], ["hammerhead", "シュモクザメ", 350, .7, 3],
+        ["whale_shark", "ジンベエザメ", 800, .55, 2], ["zebra_shark", "トラフザメ", 250, .45, 2],
+        ["humpback", "ザトウクジラ", 1200, .65, 3], ["manta", "マンタ", 550, .5, 2],
+        ["jellyfish", "ミズクラゲ", 45, .08, .25]
+    ].map(([id, name, size, cruise, burst]) => ({id, name, en: id, lengthCm: [size, size], bodyHeight: .25, cruise, burst, glide: .3, hoverPitch: 0, finFlutter: .002, finFlag: .008, finMove: .15})),
     {name: "ホホジロザメ", id: "great_white", en: "Great white shark", lengthCm: [250,600], bodyHeight: .23, cruise: .7, burst: 3, glide: .5, hoverPitch: 0, finFlutter: .002, finFlag: .008, finMove: .15},
 	{
 		"name": "アジ",

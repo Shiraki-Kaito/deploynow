@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FISH, loadFish, createFish } from '../fish-kit.js';
-import { EXTRA_SPECIES, createCreature } from './creatures.js';
+import { EXTRA_SPECIES } from './creatures.js';
 const originalIds = [
   'aji',
   'seabass',
@@ -29,21 +29,8 @@ export const SPECIES = [
 ];
 const loading = new Map();
 export async function loadActor(id) {
-  // 元ZIPの画像由来モデル。追加種の表示名・保存IDは維持する。
-  if (id === 'great_white') {
-    if (!loading.has(id))
-      loading.set(
-        id,
-        loadFish('/fish/', [id]).catch((error) => {
-          loading.delete(id);
-          throw error;
-        }),
-      );
-    await loading.get(id);
-    return createFish(id, 400);
-  }
-  if (EXTRA_SPECIES.some((item) => item.id === id)) return createCreature(id);
-  if (!originalIds.includes(id)) throw new Error('未知の生きものです。');
+  // 全種が元ZIPの写真モデルと10動作を共有する。表示名・保存IDは維持。
+  if (!SPECIES.some((item) => item.id === id)) throw new Error('未知の生きものです。');
   if (!loading.has(id))
     loading.set(
       id,
@@ -53,7 +40,12 @@ export async function loadActor(id) {
       }),
     );
   await loading.get(id);
-  return createFish(id);
+  try {
+    return createFish(id, id === 'great_white' ? 400 : undefined);
+  } catch (error) {
+    loading.delete(id);
+    throw new Error(`${id} のモデルを読み込めませんでした。`, { cause: error });
+  }
 }
 // 元キットの泳動・写真シェーダーを維持し、その後に色と追加模様を重ねる。
 export function applyAppearance(actor, pet) {

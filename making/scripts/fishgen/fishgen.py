@@ -41,6 +41,11 @@ PAD = 16
 # length (m), half-thickness / half-depth ratio, swim: wavelength (body lengths), tail-beat Hz,
 # amplitude scale, envelope A(s) = c0 + c1 s + c2 s^2 (s = 0 snout .. 1 tail)
 SPECIES = {
+    "reef_shark": dict(name="ツマグロ", length=1.6, width=0.85, mask_threshold=(0.018,0.05), fin_min_area=0.0008, pect_spread=0.9, solid_fins=True, tail_overlap=8, swim=dict(lam=1.1,freq=1.0,amp=0.6,env=[0.005,-0.04,0.14])),
+    "hammerhead": dict(name="シュモクザメ", length=3.5, width=0.85, head_width=[[0,1.5],[0.025,5.0],[0.07,4.0],[0.13,1.0],[1,1.0]], mask_threshold=(0.018,0.05), fin_min_area=0.0008, pect_spread=0.9, solid_fins=True, tail_overlap=8, swim=dict(lam=1.15,freq=0.8,amp=0.55,env=[0.004,-0.035,0.13])),
+    "whale_shark": dict(name="ジンベエザメ", length=8.0, width=1.05, mask_threshold=(0.018,0.05), fin_min_area=0.0008, pect_spread=0.95, solid_fins=True, tail_overlap=8, swim=dict(lam=1.2,freq=0.5,amp=0.5,env=[0.004,-0.03,0.12])),
+    "zebra_shark": dict(name="トラフザメ", length=2.5, width=1.15, mask_threshold=(0.018,0.05), fin_min_area=0.0008, pect_spread=0.95, solid_fins=True, tail_overlap=10, swim=dict(lam=0.9,freq=0.7,amp=0.65,env=[0.006,-0.02,0.16])),
+    "humpback": dict(name="ザトウクジラ", length=12.0, width=0.85, mask_threshold=(0.018,0.05), fin_min_area=0.0008, pect_spread=0.85, solid_fins=True, tail_overlap=8, vertical_swim=True, swim=dict(lam=1.3,freq=0.45,amp=0.55,env=[0.004,-0.03,0.13])),
     "great_white": dict(name="ホホジロザメ", length=4.0, width=0.78, mask_threshold=(0.018, 0.05), fin_min_area=0.0007, pect_spread=0.88, solid_fins=True, tail_overlap=8, swim=dict(lam=1.15, freq=0.75, amp=0.55, env=[0.005, -0.04, 0.14])),
     "isaki":   dict(name="イサキ", length=0.35, width=0.48, swim=dict(lam=0.95, freq=1.8, amp=0.75, env=[0.02, -0.08, 0.16])),
     # 小さいイサキ（28cm まで）：縞のある幼魚の写真から
@@ -341,6 +346,11 @@ class Fish:
         thin = float(self.cfg.get("tail_thin", 0))
         if thin:
             taper = taper * (1 - thin * ss(0.86, 1.0, u))
+        # ハンマーヘッドは側面の高さから頭幅を推定できないため、画像上の頭部区間だけ補正する。
+        profile = self.cfg.get("head_width")
+        if profile:
+            points = np.asarray(profile)
+            taper *= np.interp(u, points[:, 0], points[:, 1])
         return np.maximum(d * self.width * taper, 0.8)
 
     def section(self, x, t):
@@ -840,6 +850,10 @@ def make(sid):
         set_attr(ob.data, "_PIV", piv)
         fin_objs.append(ob)
     img = bake(F, fins, k, place)
+    if F.cfg.get("vertical_swim"):
+        from marine import whale_flukes
+        flukes, img = whale_flukes(F, img, [body] + eyes + fin_objs)
+        fin_objs.append(flukes)
     for o in bpy.context.selected_objects:
         o.select_set(False)
     for o in [body] + eyes + fin_objs:
@@ -864,6 +878,17 @@ def make(sid):
                     "env": sw["env"], "flat": F.flat, "name": F.cfg["name"],
                     # 写真の画素と模型の対応：模型 x = (x0 − 画素 x) / k、模型 y = (z0 − 画素 y) / k
                     "photo": [round(F.X0, 2), round(F.Z0, 2), round(1 / F.S, 3)]}
+    body["swim"]["vertical"] = bool(F.cfg.get("vertical_swim"))
+    mouth_path = REF + sid + "_mouth.json"
+    if os.path.exists(mouth_path):
+        with open(mouth_path, encoding="utf-8") as source:
+            pixels = json.load(source)
+        convert = lambda p: [float(v) for v in F.to_m(*p)]
+        joint = convert(pixels["joint"])
+        body["swim"]["mouth"] = dict(joint=joint, close=0,
+            lowerLip=[convert(p) for p in pixels["lip"]],
+            under=[convert(p) for p in pixels["under"]],
+            upperPivot=joint, upperClose=0, photoClose=0)
     me.calc_loop_triangles()
     stats = dict(id=sid, tris=len(me.loop_triangles), verts=len(me.vertices), fins=len(F.median), photo=list(body["swim"]["photo"]),
                  pect=F.pect is not None, eyes=len(F.eyes), pack_scale=round(k, 3))

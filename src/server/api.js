@@ -7,6 +7,8 @@ import {
   encounterPets,
   validateAppearance,
   setDestination,
+  setHome,
+  returnHome,
   InputError,
 } from './domain.js';
 const COOKIE = 'ocean_owner';
@@ -40,10 +42,17 @@ export async function handle(context) {
     const { request, cookies, params } = context;
     const action = params.action;
     const now = Date.now();
-    if (!['session', 'me', 'pet', 'destination'].includes(action))
+    if (!['session', 'me', 'pet', 'destination', 'home', 'return'].includes(action))
       return json({ error: '見つかりません。' }, 404);
     const method = request.method;
-    const allowed = { session: 'POST', me: 'GET', pet: 'PATCH', destination: 'POST' };
+    const allowed = {
+      session: 'POST',
+      me: 'GET',
+      pet: 'PATCH',
+      destination: 'POST',
+      home: 'PATCH',
+      return: 'POST',
+    };
     if (allowed[action] !== method) return json({ error: '対応していない操作です。' }, 405);
     const input = method === 'GET' ? null : await body(request);
     let token = cookies.get(COOKIE)?.value;
@@ -63,7 +72,7 @@ export async function handle(context) {
         state.owners[ownerKey] = pet;
       }
       for (const traveler of Object.values(state.owners)) advancePet(traveler, now);
-      if (action === 'pet' || action === 'destination') {
+      if (['pet', 'destination', 'home', 'return'].includes(action)) {
         if (input.revision !== pet.revision)
           throw new InputError(
             '別の画面で設定が変わりました。画面を開き直してから編集してください。',
@@ -73,7 +82,9 @@ export async function handle(context) {
           Object.assign(pet, validateAppearance(input));
           pet.onboardingComplete = true;
           pet.revision++;
-        } else setDestination(pet, input, now);
+        } else if (action === 'home') setHome(pet, input, now);
+        else if (action === 'return') returnHome(pet, now);
+        else setDestination(pet, input, now);
       }
       const neighbors = encounterPets(pet, Object.values(state.owners), now);
       return { pet: ownPet(pet, now), neighbors, serverTime: now, storage: storageKind() };

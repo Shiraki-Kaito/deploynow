@@ -1,8 +1,9 @@
+import { createHomeUI, homeEnvironment } from './home-ui.js';
 import { createOcean } from './ocean.js';
 import { createSpeciesPicker } from './species-picker.js';
 import { createGlobe } from './globe.js';
 import { SPECIES } from './actors.js';
-import { SEA_PLACES, positionOnJourney, seaDescription } from './world.js';
+import { SEA_PLACES } from './world.js';
 const $ = (id) => document.getElementById(id);
 let state = null,
   ocean = null,
@@ -15,6 +16,16 @@ let state = null,
   choosing = false,
   pickerPet = null;
 const POLL_MS = 20000;
+const homeUI = createHomeUI({
+  getState: () => state,
+  getOcean: () => ocean,
+  request,
+  accept,
+  showWorld: async () => {
+    await showScreen('world');
+    globe?.focus();
+  },
+});
 async function request(action, method = 'GET', data) {
   const response = await fetch('/api/' + action, {
     method,
@@ -86,8 +97,8 @@ async function accept(result) {
   state.receivedAt = Date.now();
   if (!ocean) ocean = createOcean($('ocean'), state.pet);
   else if (!editing) await ocean.setPet(state.pet);
-  ocean.setEnvironment(state.pet);
-  ocean.setNeighbors(state.neighbors);
+  if (!$('tank-dialog').open) ocean.setEnvironment(homeEnvironment(state.pet));
+  ocean.setNeighbors([]);
   globe?.update(state.pet, state.serverTime);
   updateHistory();
   updateJourney();
@@ -97,16 +108,21 @@ async function accept(result) {
 function updateJourney() {
   if (!state) return;
   const now = state.serverTime + Date.now() - state.receivedAt,
-    journey = state.pet.journey,
-    position = positionOnJourney(journey, now),
-    sea = seaDescription(position);
-  $('location-name').textContent = sea.name;
-  $('sea-title').textContent = sea.name;
-  $('current-name').textContent = state.pet.current.name + 'にゆられて';
-  $('destination-name').textContent = journey.destination + 'へ';
+    journey = state.pet.journey;
+  homeUI.render(now);
+  $('location-name').textContent = state.pet.home.name + 'の水槽';
+  $('sea-title').textContent = state.pet.home.name;
+  $('current-name').textContent =
+    state.pet.phase === 'home' ? '水の中をタップすると反応します' : 'うちの子の帰りを待っています';
+  $('destination-name').textContent =
+    state.pet.phase === 'home'
+      ? 'ホームでひと休み'
+      : state.pet.phase === 'returning'
+        ? '水槽へ帰っています'
+        : journey.destination + 'へ';
   const remaining = Math.max(0, journey.startedAt + journey.durationMs - now);
   $('journey-time').textContent = remaining
-    ? `あと約 ${Math.ceil(remaining / 60000)} 分の旅`
+    ? `あと約 ${Math.ceil(remaining / 60000)} 分${state.pet.phase === 'home' ? 'でお出かけ' : state.pet.phase === 'returning' ? 'で帰宅' : 'で到着'}`
     : '次の旅へ向かっています';
   $('journey-progress').value = Math.min(
     1,
@@ -161,7 +177,7 @@ function setChoosing(value) {
   choosing = value;
   document.body.dataset.choosing = String(value);
   for (const element of document.querySelectorAll(
-    'header,.main-nav,.controls,.sea-note,.nearby-pill,footer',
+    'header,.main-nav,.controls,.sea-note,.nearby-pill,footer,.home-panel,#away-card',
   ))
     element.inert = value;
   ocean.setBrowsing(value);
@@ -196,7 +212,7 @@ function openPicker(value) {
 $('browse-species').onclick = () => openPicker(draft());
 function preview() {
   describeSpecies();
-  ocean?.setPet(draft());
+  ocean?.setPet({ ...state.pet, ...draft() });
 }
 function openEditor(value = state?.pet) {
   if (!state) return;
@@ -251,7 +267,9 @@ $('pet-form').addEventListener('submit', async (event) => {
 async function showScreen(value) {
   screen = value;
   ocean?.setActive(value === 'pet');
-  for (const element of document.querySelectorAll('header,.controls,.sea-note,.nearby-pill,footer'))
+  for (const element of document.querySelectorAll(
+    'header,.controls,.sea-note,.nearby-pill,footer,.home-panel,#away-card',
+  ))
     element.inert = value !== 'pet';
   document.body.dataset.screen = value;
   $('world-panel').hidden = value !== 'world';
@@ -268,6 +286,8 @@ async function showScreen(value) {
           $('selected-point').hidden = false;
           $('selected-point').textContent = '選んだ場所：' + selection.label;
           $('travel-error').textContent = '';
+          $('sea-preview').textContent =
+            selection.label + 'を選択中。お出かけ先か水槽の場所にできます。';
         });
       globe = await globePromise;
       globe.update(state.pet, state.serverTime + Date.now() - state.receivedAt);
@@ -286,6 +306,9 @@ $('destination').onchange = () => {
   selectedPoint = null;
   $('selected-point').hidden = true;
   $('travel-error').textContent = '';
+  const place = SEA_PLACES.find((place) => place.id === $('destination').value);
+  $('sea-preview').textContent = `${place.name}を選択中。お出かけ先か水槽の場所にできます。`;
+  globe?.selectPlace(place);
 };
 $('depart').onclick = async () => {
   $('depart').disabled = true;
@@ -302,6 +325,24 @@ $('depart').onclick = async () => {
     $('depart').disabled = false;
   }
 };
+$('place-home').onclick = async () => {
+  $('place-home').disabled = true;
+  $('travel-error').textContent = '';
+  try {
+    await accept(
+      await request('home', 'PATCH', {
+        revision: state.pet.revision,
+        ...(selectedPoint || { place: $('destination').value }),
+      }),
+    );
+    $('travel-error').textContent =
+      '水槽の場所を変更しました。うちの子が新しいホームへ向かいます。';
+  } catch (error) {
+    $('travel-error').textContent = error.message;
+  } finally {
+    $('place-home').disabled = false;
+  }
+};
 $('show-currents').onchange = () => globe?.setCurrents($('show-currents').checked);
 $('globe-focus').onclick = () => globe?.focus();
 $('photo').onclick = () => {
@@ -315,7 +356,7 @@ $('close-photo').onclick = () => $('photo-dialog').close();
 $('nearby').onclick = () => $('neighbors-dialog').showModal();
 $('close-neighbors').onclick = () => $('neighbors-dialog').close();
 setInterval(async () => {
-  if (!state || polling || editing || choosing || document.hidden) return;
+  if (!state || polling || editing || choosing || $('tank-dialog').open || document.hidden) return;
   polling = true;
   try {
     await accept(await request('me'));

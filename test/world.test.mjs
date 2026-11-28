@@ -80,6 +80,9 @@ test('閉じていた30日も旅が進み履歴は上限内', () => {
 test('他の個体だけとすれ違い、同じ日の重複履歴を作らない', () => {
   const a = createPet('a', 0),
     b = createPet('b', 0);
+  assert.equal(encounterPets(a, [a, b], 100).length, 0);
+  setDestination(a, { place: 'hawaii' }, 100);
+  setDestination(b, { place: 'hawaii' }, 100);
   assert.equal(encounterPets(a, [a], 100).length, 0);
   assert.equal(encounterPets(a, [a, b], 100).length, 1);
   encounterPets(a, [a, b], 200);

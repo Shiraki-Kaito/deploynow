@@ -1,3 +1,10 @@
+import {
+  growthAt,
+  DEFAULT_TANK,
+  TANK_OPTIONS,
+  HOME_STAY_MS,
+  MAX_TRIP_MS,
+} from '../../public/js/life.js';
 import mask from '../../public/ocean-grid.json' with { type: 'json' };
 import {
   SEA_PLACES,
@@ -133,7 +140,12 @@ function plan(from, to, startedAt, destination) {
     if (routeCache.size > 200) routeCache.clear();
     routeCache.set(key, geometry);
   }
-  return { ...geometry, startedAt, destination };
+  return {
+    ...geometry,
+    durationMs: Math.min(MAX_TRIP_MS, geometry.durationMs),
+    startedAt,
+    destination,
+  };
 }
 function addHistory(pet, event) {
   pet.history.unshift(event);
@@ -142,7 +154,6 @@ function addHistory(pet, event) {
 export function createPet(id, now) {
   const itineraryDirection =
     [...id].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 2 ? 1 : -1;
-  const firstStop = place(ITINERARY[itineraryDirection === 1 ? 1 : ITINERARY.length - 1]);
   const pet = {
     id,
     ...DEFAULT_APPEARANCE,
@@ -152,17 +163,36 @@ export function createPet(id, now) {
     history: [],
     itineraryIndex: 0,
     itineraryDirection,
-    journey: plan(place('okinawa').point, firstStop.point, now, firstStop.name),
+    home: { point: [...place('okinawa').point], name: place('okinawa').name, ...DEFAULT_TANK },
+    phase: 'home',
+    journey: restingJourney(place('okinawa').point, now),
   };
   addHistory(pet, { type: 'birth', at: now, text: '沖縄の海で、旅がはじまりました。' });
   return pet;
 }
+function restingJourney(point, now) {
+  return {
+    points: [[...point], [...point]],
+    cumulative: [0, HOME_STAY_MS],
+    distanceKm: 0,
+    durationMs: HOME_STAY_MS,
+    startedAt: now,
+    destination: '自分の水槽',
+  };
+}
+function ensureHome(pet) {
+  if (pet.home) return false;
+  pet.home = { point: [...place('okinawa').point], name: place('okinawa').name, ...DEFAULT_TANK };
+  pet.phase = 'outbound';
+  return true;
+}
 export function advancePet(pet, now) {
-  let changed = false,
+  let changed = ensureHome(pet),
     steps = 0;
   const visited = new Map();
-  while (now >= pet.journey.startedAt + pet.journey.durationMs && steps < 300) {
+  while (now >= pet.journey.startedAt + pet.journey.durationMs && steps < 400) {
     const key = JSON.stringify([
+      pet.phase,
       pet.itineraryIndex,
       pet.journey.points[0],
       pet.journey.points.at(-1),
@@ -170,26 +200,35 @@ export function advancePet(pet, now) {
     const previousStart = visited.get(key);
     if (previousStart !== undefined) {
       const cycleMs = pet.journey.startedAt - previousStart;
-      // 最後の100件を実際に計算し直せる5周を残して、長年の不在を一定時間で進める。
-      const skipCycles = Math.max(0, Math.floor((now - pet.journey.startedAt) / cycleMs) - 5);
-      if (cycleMs > 0 && skipCycles > 0) {
-        pet.journey.startedAt += cycleMs * skipCycles;
+      // 1周63件の履歴。最新100件を再現できる2周を残して長期間の不在を進める。
+      const skip =
+        cycleMs > 0 ? Math.max(0, Math.floor((now - pet.journey.startedAt) / cycleMs) - 2) : 0;
+      if (skip) {
+        pet.journey.startedAt += cycleMs * skip;
         visited.clear();
       }
     } else visited.set(key, pet.journey.startedAt);
-    const arrivedAt = pet.journey.startedAt + pet.journey.durationMs;
-    const from = pet.journey.points.at(-1);
-    addHistory(pet, {
-      type: 'arrival',
-      at: arrivedAt,
-      text: `${pet.journey.destination}に到着しました。`,
-    });
-    const direction = pet.itineraryDirection || 1;
-    pet.itineraryIndex = (pet.itineraryIndex + direction + ITINERARY.length) % ITINERARY.length;
-    const next = place(
-      ITINERARY[(pet.itineraryIndex + direction + ITINERARY.length) % ITINERARY.length],
-    );
-    pet.journey = plan(from, next.point, arrivedAt, next.name);
+    const at = pet.journey.startedAt + pet.journey.durationMs;
+    if (pet.phase === 'home') {
+      pet.itineraryIndex =
+        (pet.itineraryIndex + (pet.itineraryDirection || 1) + ITINERARY.length) % ITINERARY.length;
+      const next = place(ITINERARY[pet.itineraryIndex]);
+      pet.journey = plan(pet.home.point, next.point, at, next.name);
+      pet.phase = 'outbound';
+      addHistory(pet, { type: 'departure', at, text: `${next.name}へ遊びに出かけました。` });
+    } else if (pet.phase === 'outbound') {
+      addHistory(pet, {
+        type: 'arrival',
+        at,
+        text: `${pet.journey.destination}に到着。水槽へ帰ります。`,
+      });
+      pet.journey = plan(pet.journey.points.at(-1), pet.home.point, at, '自分の水槽');
+      pet.phase = 'returning';
+    } else {
+      pet.journey = restingJourney(pet.home.point, at);
+      pet.phase = 'home';
+      addHistory(pet, { type: 'home', at, text: `${pet.home.name}の水槽へ帰ってきました。` });
+    }
     changed = true;
     steps++;
   }
@@ -202,6 +241,8 @@ export function publicPet(pet, now) {
     name: pet.name,
     species: pet.species,
     size: pet.size,
+    growth: growthAt(pet.createdAt, now),
+    phase: pet.phase || 'outbound',
     color: pet.color,
     tint: pet.tint,
     pattern: pet.pattern,
@@ -215,13 +256,19 @@ export function ownPet(pet, now) {
   return {
     ...publicPet(pet, now),
     revision: pet.revision,
+    createdAt: pet.createdAt,
+    home: pet.home || {
+      point: [...place('okinawa').point],
+      name: place('okinawa').name,
+      ...DEFAULT_TANK,
+    },
     onboardingComplete: pet.onboardingComplete !== false,
     journey: pet.journey,
     history: pet.history,
     current: currentAt(positionOnJourney(pet.journey, now)),
   };
 }
-export function setDestination(pet, input, now) {
+function resolveSea(input) {
   let destination, point;
   if (typeof input.place === 'string') {
     const selected = place(input.place);
@@ -241,6 +288,17 @@ export function setDestination(pet, input, now) {
     point = gridPoint(mask, cell);
     destination = seaDescription(point).name;
   } else throw new InputError('目的地の形式が正しくありません。');
+  return { point, name: destination };
+}
+export function setDestination(pet, input, now) {
+  ensureHome(pet);
+  const selected = resolveSea(input);
+  redirect(pet, selected.point, selected.name, now);
+  pet.phase = 'outbound';
+  addHistory(pet, { type: 'departure', at: now, text: `${selected.name}へ向かっています。` });
+  pet.revision++;
+}
+function redirect(pet, point, destination, now) {
   const from = positionOnJourney(pet.journey, now);
   try {
     // いまの海上区間の端を経由するため、行き先変更で位置が瞬間移動しない。
@@ -254,18 +312,56 @@ export function setDestination(pet, input, now) {
     const planned = plan(anchor, point, now, destination);
     const points =
       distanceKm(from, planned.points[0]) > 0.001 ? [from, ...planned.points] : planned.points;
-    pet.journey = { ...planned, points, ...routeMetrics(points) };
+    const metrics = routeMetrics(points);
+    pet.journey = {
+      ...planned,
+      points,
+      ...metrics,
+      durationMs: Math.min(MAX_TRIP_MS, metrics.durationMs),
+    };
   } catch (error) {
     throw new InputError(error.message);
   }
-  addHistory(pet, { type: 'departure', at: now, text: `${destination}へ向かっています。` });
+}
+export function setHome(pet, input, now) {
+  ensureHome(pet);
+  const next = { ...pet.home };
+  for (const [key, values] of Object.entries(TANK_OPTIONS)) {
+    if (input[key] !== undefined) {
+      if (!values.includes(input[key])) throw new InputError('選べない水槽の設定です。');
+      next[key] = input[key];
+    }
+  }
+  const relocated = input.place !== undefined || input.point !== undefined;
+  if (relocated) Object.assign(next, resolveSea(input));
+  // 全入力の検証が終わってから状態を書き換える。
+  if (relocated) redirect(pet, next.point, '自分の水槽', now);
+  pet.home = next;
+  if (relocated) {
+    pet.phase = 'returning';
+    addHistory(pet, {
+      type: 'home',
+      at: now,
+      text: `${next.name}に水槽を置きました。新しいホームへ向かいます。`,
+    });
+  }
+  pet.revision++;
+}
+export function returnHome(pet, now) {
+  ensureHome(pet);
+  if (pet.phase !== 'home') {
+    redirect(pet, pet.home.point, '自分の水槽', now);
+    pet.phase = 'returning';
+    addHistory(pet, { type: 'home', at: now, text: '呼びかけに気づいて、水槽へ帰っています。' });
+  } else pet.journey = restingJourney(pet.home.point, now);
   pet.revision++;
 }
 export function encounterPets(pet, others, now) {
+  if (pet.phase === 'home') return [];
   const own = publicPet(pet, now),
     neighbors = [];
   for (const other of others) {
-    if (other.id === pet.id) continue;
+    if (other.id === pet.id || other.phase === 'home') continue;
     const view = publicPet(other, now);
     const distance = distanceKm(own.position, view.position);
     if (distance > 600) continue;

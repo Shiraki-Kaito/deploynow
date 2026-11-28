@@ -47,7 +47,7 @@ test('匿名所有権、共有、永続化、入力拒否を2利用者で確認'
   const aId = first.data.pet.id;
   const second = await b.call('session', 'POST', {});
   assert.notEqual(second.data.pet.id, aId);
-  assert.equal(second.data.neighbors[0].id, aId);
+  assert.equal(second.data.neighbors.length, 0);
   assert.equal(JSON.stringify(first.data).includes(a.values.get('ocean_owner')), false);
   const edited = await a.call('pet', 'PATCH', {
     ...DEFAULT_APPEARANCE,
@@ -58,10 +58,7 @@ test('匿名所有権、共有、永続化、入力拒否を2利用者で確認'
   assert.equal(edited.status, 200);
   assert.equal(edited.data.pet.onboardingComplete, true);
   assert.equal((await a.call('me')).data.pet.onboardingComplete, true);
-  assert.equal(
-    (await b.call('me')).data.neighbors.find((item) => item.id === aId).name,
-    'テストのサメ',
-  );
+  assert.equal((await a.call('me')).data.pet.name, 'テストのサメ');
   const attack = await b.call('pet', 'PATCH', {
     ...DEFAULT_APPEARANCE,
     name: '自分だけ',
@@ -89,12 +86,39 @@ test('匿名所有権、共有、永続化、入力拒否を2利用者で確認'
     403,
   );
   assert.equal((await a.call('destination', 'POST', { place: 'hawaii', revision: 1 })).status, 200);
+  assert.equal((await b.call('destination', 'POST', { place: 'hawaii', revision: 1 })).status, 200);
+  const shared = (await b.call('me')).data.neighbors.find((pet) => pet.id === aId);
+  assert.equal(shared.name, 'テストのサメ');
+  assert.equal(shared.species, 'whale_shark');
   const saved = JSON.parse(await readFile(process.env.OCEAN_DATA_FILE, 'utf8'));
   assert.equal(Object.keys(saved.owners).length, 2);
   assert.equal(
     Object.values(saved.owners).find((pet) => pet.id === aId).journey.destination,
     'ハワイの海',
   );
+});
+test('水槽設定・引越し・帰宅を保存し、競合や不正入力で上書きしない', async () => {
+  const owner = client();
+  const initial = (await owner.call('session', 'POST', {})).data.pet;
+  const saved = await owner.call('home', 'PATCH', {
+    revision: initial.revision,
+    sand: 'dark',
+    decor: 'coral',
+    light: 'moon',
+    place: 'hawaii',
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.data.pet.phase, 'returning');
+  assert.equal(saved.data.pet.home.name, 'ハワイの海');
+  assert.equal(saved.data.pet.createdAt, initial.createdAt);
+  assert.equal((await owner.call('home', 'PATCH', { revision: 0, sand: 'gold' })).status, 409);
+  assert.equal((await owner.call('home', 'PATCH', { revision: 1, light: 'invalid' })).status, 400);
+  assert.deepEqual((await owner.call('me')).data.pet.home, saved.data.pet.home);
+  const returned = await owner.call('return', 'POST', { revision: 1 });
+  assert.equal(returned.status, 200);
+  assert.equal(returned.data.pet.journey.destination, '自分の水槽');
+  assert.equal(returned.data.pet.revision, 2);
+  assert.equal((await owner.call('return', 'POST', { revision: 1 })).status, 409);
 });
 test.after(async () => {
   await unlink(process.env.OCEAN_DATA_FILE);

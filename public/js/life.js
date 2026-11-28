@@ -1,0 +1,22 @@
+// 遊ぶための成長・滞在時間。生物学的な実寸や寿命ではない。
+export const GROWTH_DAYS = 30;
+export const DAY_MS = 86400000;
+export const HOME_STAY_MS = 30 * 60000;
+export const MAX_TRIP_MS = 15 * 60000;
+export const TANK_OPTIONS = Object.freeze({
+  sand: ['pearl', 'gold', 'dark'],
+  decor: ['garden', 'coral', 'rocks', 'minimal'],
+  light: ['day', 'sunset', 'moon'],
+});
+export const DEFAULT_TANK = Object.freeze({ sand: 'pearl', decor: 'garden', light: 'day' });
+export function growthAt(createdAt, now) {
+  const ageDays = Math.max(0, (now - createdAt) / DAY_MS);
+  const progress = Math.min(1, ageDays / GROWTH_DAYS);
+  const smooth = progress * progress * (3 - 2 * progress);
+  return {
+    ageDays: Math.floor(ageDays),
+    progress,
+    scale: 0.55 + 0.45 * smooth,
+    stage: progress < 0.25 ? 'こども' : progress < 1 ? '成長中' : 'おとな',
+  };
+}

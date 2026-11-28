@@ -1,0 +1,88 @@
+import { growthAt } from './life.js';
+import { seaDescription } from './world.js';
+const $ = (id) => document.getElementById(id);
+export const homeEnvironment = (pet) => ({ ...pet, sea: seaDescription(pet.home.point) });
+
+/** 水槽設定の編集・保存と、成長および不在表示を担当する。 */
+export function createHomeUI({ getState, getOcean, request, accept, showWorld }) {
+  const preview = () => {
+    const pet = getState().pet;
+    getOcean().setEnvironment(homeEnvironment({ ...pet, home: { ...pet.home, ...draft() } }));
+  };
+  function draft() {
+    return Object.fromEntries(
+      ['sand', 'decor', 'light'].map((key) => [key, $('tank-' + key).value]),
+    );
+  }
+  $('edit-tank').onclick = () => {
+    const pet = getState()?.pet;
+    if (!pet) return;
+    for (const key of ['sand', 'decor', 'light']) $('tank-' + key).value = pet.home[key];
+    $('tank-error').textContent = '';
+    $('tank-dialog').showModal();
+  };
+  $('close-tank').onclick = () => $('tank-dialog').close();
+  $('tank-dialog').addEventListener('close', () =>
+    getOcean().setEnvironment(homeEnvironment(getState().pet)),
+  );
+  $('tank-form').addEventListener('input', preview);
+  $('tank-form').onsubmit = async (event) => {
+    event.preventDefault();
+    $('save-tank').disabled = true;
+    try {
+      await accept(
+        await request('home', 'PATCH', { revision: getState().pet.revision, ...draft() }),
+      );
+      $('tank-dialog').close();
+    } catch (error) {
+      $('tank-error').textContent = error.message;
+    } finally {
+      $('save-tank').disabled = false;
+    }
+  };
+  $('go-explore').onclick = showWorld;
+  $('find-pet').onclick = showWorld;
+  $('return-home').onclick = async () => {
+    $('return-home').disabled = true;
+    try {
+      await accept(await request('return', 'POST', { revision: getState().pet.revision }));
+    } catch (error) {
+      $('home-action-error').textContent = error.message;
+    } finally {
+      $('return-home').disabled = false;
+    }
+  };
+  return {
+    render(now) {
+      const pet = getState().pet,
+        home = pet.phase === 'home';
+      const growth = growthAt(pet.createdAt, now);
+      const minutes = Math.max(
+        1,
+        Math.ceil((pet.journey.startedAt + pet.journey.durationMs - now) / 60000),
+      );
+      $('growth-label').textContent =
+        `${growth.stage} · お迎えから${growth.ageDays}日 / 30日でおとなへ`;
+      $('home-status').textContent = home
+        ? '水槽でのんびり'
+        : pet.phase === 'returning'
+          ? '水槽へ帰っています'
+          : '海へお出かけ中';
+      if (!home) $('activity').textContent = $('home-status').textContent;
+      $('home-schedule').textContent = home
+        ? `あと約${minutes}分でお出かけ。水の中をタップして遊ぼう。`
+        : '帰宅すると、この水槽で一緒に過ごせます。';
+      $('away-card').hidden = home;
+      $('away-location').textContent = `いまは ${pet.sea.name} を泳いでいます。`;
+      $('away-time').textContent =
+        pet.phase === 'returning'
+          ? `帰宅まで約${minutes}分`
+          : `${pet.journey.destination}まで約${minutes}分。その後、水槽へ帰ります。`;
+      $('return-home').hidden = pet.phase === 'returning';
+      for (const id of ['call', 'feed', 'photo']) $(id).disabled = !home;
+      $('world-home').textContent = pet.home.name;
+      $('world-current').textContent = home ? `${pet.home.name}の水槽` : pet.sea.name;
+      $('world-target').textContent = home ? '水槽で休憩中' : pet.journey.destination;
+    },
+  };
+}

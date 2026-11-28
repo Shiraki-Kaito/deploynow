@@ -85,6 +85,27 @@ async function landTexture() {
   texture.anisotropy = 4;
   return texture;
 }
+function makeLabel(text, color = '#d7f4ee') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#07364ce6';
+  ctx.beginPath();
+  ctx.roundRect(2, 8, 508, 80, 30);
+  ctx.fill();
+  ctx.fillStyle = color;
+  ctx.font = '48px "Meiryo", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 256, 48);
+  const texture = new THREE.CanvasTexture(canvas);
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: texture, depthTest: false, transparent: true }),
+  );
+  sprite.scale.set(0.66, 0.124, 1);
+  return sprite;
+}
 export async function createGlobe(container, onSelect) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
@@ -122,6 +143,7 @@ export async function createGlobe(container, onSelect) {
   );
   scene.add(glow);
   const markers = [];
+  const labels = [];
   for (const place of SEA_PLACES) {
     const marker = new THREE.Mesh(
       new THREE.SphereGeometry(0.012, 10, 8),
@@ -131,12 +153,31 @@ export async function createGlobe(container, onSelect) {
     marker.userData.place = place;
     scene.add(marker);
     markers.push(marker);
+    const label = makeLabel(place.name);
+    label.position.copy(toVector(place.point, 1.06));
+    label.center.set(0.5, -0.25);
+    scene.add(label);
+    labels.push(label);
   }
   const petMarker = new THREE.Mesh(
     new THREE.SphereGeometry(0.024, 16, 10),
     new THREE.MeshBasicMaterial({ color: 0xffdc96 }),
   );
   scene.add(petMarker);
+  const homeMarker = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.03),
+    new THREE.MeshBasicMaterial({ color: 0x9de8d5 }),
+  );
+  const destinationMarker = new THREE.Mesh(
+    new THREE.SphereGeometry(0.02, 12, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffaba1 }),
+  );
+  const petLabel = makeLabel('● うちの子', '#ffdf9b');
+  const homeLabel = makeLabel('⌂ 自分の水槽', '#b3f0dd');
+  scene.add(homeMarker, destinationMarker, petLabel, homeLabel);
+  labels.push(petLabel, homeLabel);
+  petLabel.center.set(0.5, 1.3);
+  homeLabel.center.set(0.5, -0.35);
   const halo = new THREE.Mesh(
     new THREE.RingGeometry(0.035, 0.043, 32),
     new THREE.MeshBasicMaterial({
@@ -173,6 +214,7 @@ export async function createGlobe(container, onSelect) {
     if (journey) {
       const position = toVector(positionOnJourney(journey, Date.now() + clockOffset), 1.03);
       petMarker.position.copy(position);
+      petLabel.position.copy(position);
       halo.position.copy(position);
       halo.lookAt(position.clone().multiplyScalar(2));
       halo.scale.setScalar(1 + Math.sin(seconds * 2) * 0.12);
@@ -188,6 +230,15 @@ export async function createGlobe(container, onSelect) {
       );
     }
     controls.update();
+    for (const label of labels) {
+      // 水槽・うちの子の表示を優先し、同地点の海域名との重なりを避ける。
+      const important = label === homeLabel || label === petLabel;
+      label.visible =
+        label.position.clone().normalize().dot(camera.position.clone().normalize()) > 0.35 &&
+        (important ||
+          (label.position.distanceTo(homeMarker.position) > 0.18 &&
+            label.position.distanceTo(petMarker.position) > 0.18));
+    }
     renderer.render(scene, camera);
   });
   function resize() {
@@ -233,6 +284,12 @@ export async function createGlobe(container, onSelect) {
     onSelect({ point, label: seaDescription(point).name });
   });
   return {
+    selectPlace(place) {
+      camera.position.copy(toVector(place.point, 3.5));
+      controls.update();
+      destinationMarker.position.copy(toVector(place.point, 1.04));
+      destinationMarker.visible = true;
+    },
     show(value) {
       active = value;
       if (value) resize();
@@ -248,6 +305,10 @@ export async function createGlobe(container, onSelect) {
     },
     update(pet, serverTime) {
       journey = pet.journey;
+      homeMarker.position.copy(toVector(pet.home.point, 1.04));
+      homeLabel.position.copy(homeMarker.position);
+      destinationMarker.position.copy(toVector(journey.points.at(-1), 1.045));
+      destinationMarker.visible = pet.phase !== 'home';
       clockOffset = serverTime - Date.now();
       if (routeLine) {
         scene.remove(routeLine);
@@ -256,6 +317,7 @@ export async function createGlobe(container, onSelect) {
       }
       routeLine = line(journey.points, 0xffdc96, 1.026);
       scene.add(routeLine);
+      routeLine.visible = pet.phase !== 'home';
     },
   };
 }

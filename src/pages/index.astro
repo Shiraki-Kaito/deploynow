@@ -22,10 +22,11 @@
     <div class="shade"></div>
     <header>
       <div>
-        <p class="eyebrow">UMINOCO <span>うちの子</span></p>
+        <p class="eyebrow">UMINOCO <span>MY LITTLE AQUARIUM</span></p>
         <button class="pet-title" id="profile" aria-label="うちの子を編集">
           <span id="pet-name">しおまる</span><span class="edit-icon">✎</span>
         </button>
+        <p id="growth-label" class="growth-label"></p>
         <p class="location">
           <span id="location-name">海につながっています</span> ·
           <span id="activity">のんびり遊泳中</span>
@@ -36,8 +37,8 @@
       </button>
     </header>
     <nav class="main-nav" aria-label="画面を選ぶ">
-      <button id="nav-pet" aria-current="page">うちの子</button
-      ><button id="nav-world">世界の海</button><button id="nav-history">旅の記録</button>
+      <button id="nav-pet" aria-current="page">水槽</button
+      ><button id="nav-world">海の地図</button><button id="nav-history">旅の記録</button>
     </nav>
     <div id="loading" role="status">
       <div class="ripple"></div>
@@ -47,10 +48,23 @@
     <aside class="sea-note">
       <span class="compass">≈</span>
       <div>
-        <small>いまいる海</small><strong id="sea-title">沖縄の海</strong
+        <small>MY HOME / 水槽のある海</small><strong id="sea-title">沖縄の海</strong
         ><span id="current-name">穏やかな海</span>
       </div>
     </aside>
+    <aside class="home-panel">
+      <small>HOME PORT</small><strong id="home-status">水槽でのんびり</strong>
+      <p id="home-schedule"></p>
+      <button id="edit-tank" class="text-button">水槽をカスタマイズ</button>
+      <button id="go-explore" class="text-button">お出かけ先を選ぶ ↗</button>
+      <p id="home-action-error" class="error" role="status"></p>
+    </aside>
+    <section id="away-card" class="away-card" hidden>
+      <span class="away-wave">≈</span><small>OUT FOR A SWIM</small>
+      <h2>ただいま、お出かけ中。</h2><p id="away-location"></p>
+      <p id="away-time"></p><button id="return-home" class="save">帰っておいで</button>
+      <button id="find-pet" class="text-button">地図で居場所を見る ↗</button>
+    </section>
     <button id="nearby" class="nearby-pill">近くの仲間を探しています</button>
     <section class="controls" aria-label="ふれあい">
       <button id="call">
@@ -99,8 +113,8 @@
     <section id="world-panel" class="screen-panel" aria-label="球体の世界の海" hidden>
       <div class="screen-heading">
         <p class="eyebrow">ONE OCEAN, ENDLESS JOURNEY</p>
-        <h1>世界の海へ。</h1>
-        <p>この星のどこかで、今日も泳いでいる。</p>
+        <h1>うちの子の、海の地図。</h1>
+        <p>水槽から出かけて、また帰ってくる。いまどこにいるか見てみよう。</p>
       </div>
       <div id="globe" aria-label="ドラッグで回せる地球儀"></div>
       <div class="globe-tools">
@@ -108,22 +122,25 @@
         ><label><input type="checkbox" id="show-currents" checked /> 海流を表示</label>
       </div>
       <aside class="journey-card">
-        <small>いまの旅</small>
+        <small>TRAVEL LOG / いまの様子</small>
+        <dl class="world-summary"><div><dt>⌂ 水槽</dt><dd id="world-home"></dd></div><div><dt>● 現在地</dt><dd id="world-current"></dd></div><div><dt>↗ 行き先</dt><dd id="world-target"></dd></div></dl>
         <h2 id="destination-name">海を旅しています</h2>
         <p id="journey-time"></p>
         <progress id="journey-progress" max="1" value="0"></progress
         ><label>次に行きたい海<select id="destination"></select></label>
         <div id="selected-point" hidden></div>
-        <button id="depart" class="save">この海へ向かう</button>
+        <p id="sea-preview" class="sea-preview"></p>
+        <button id="depart" class="save">この海へ遊びに行く</button>
+        <button id="place-home" class="text-button">ここに自分の水槽を置く</button>
         <p id="travel-error" class="error" role="status"></p>
         <p class="note">
-          行き先を決めなくても、自分で次の海へ。旅の速さはゲーム用に調整しています。
+          水槽で30分ほど過ごすと、自分でお出かけ。片道は最大15分のゲーム時間です。帰宅後はまた水槽で休みます。
         </p>
       </aside>
       <p class="globe-caption">
         <span class="warm-dot"></span> 暖流 <span class="cold-dot"></span> 寒流
         <span class="pet-dot"></span>
-        うちの子と経路<br />主要海流を参考にした簡略表現です。実測海況ではありません。海をクリックして行き先も選べます。
+        うちの子と経路 <span class="home-dot"></span> 水槽 <span class="destination-dot"></span> 行き先<br />主要海流を参考にした簡略表現です。実測海況ではありません。海をクリックして行き先も選べます。
       </p>
     </section>
     <section id="history-panel" class="screen-panel" aria-label="旅の記録" hidden>
@@ -134,6 +151,16 @@
         <div id="history-list"></div>
       </div>
     </section>
+    <dialog id="tank-dialog">
+      <form id="tank-form">
+        <div class="dialog-head"><div><small>MAKE YOUR LITTLE OCEAN</small><h2>自分だけの水槽</h2></div><button type="button" id="close-tank" class="close" aria-label="水槽の編集を閉じる">×</button></div>
+        <p class="note">砂・飾り・光を選んで、小さな海をつくろう。場所は「海の地図」から変更できます。</p>
+        <label>底砂<select id="tank-sand"><option value="pearl">白い砂</option><option value="gold">金色の砂</option><option value="dark">深い色の砂</option></select></label>
+        <label>飾り<select id="tank-decor"><option value="garden">ゆらめく海藻</option><option value="coral">サンゴの庭</option><option value="rocks">岩の隠れ家</option><option value="minimal">すっきりした水槽</option></select></label>
+        <label>照明<select id="tank-light"><option value="day">澄んだ昼の光</option><option value="sunset">あたたかな夕暮れ</option><option value="moon">青い月明かり</option></select></label>
+        <p id="tank-error" class="error" role="status"></p><button id="save-tank" class="save">この水槽にする</button>
+      </form>
+    </dialog>
     <dialog id="preferences">
       <form id="pet-form">
         <div class="dialog-head">
@@ -151,7 +178,7 @@
         <button id="browse-species" type="button" class="text-button">魚を見ながら選ぶ →</button>
         <p id="species-description" class="note"></p>
         <label
-          >大きさ <output id="size-value">1.0</output
+          >おとなになった時の大きさ <output id="size-value">1.0</output
           ><input id="size" type="range" min="0.65" max="1.6" step="0.05" value="1"
         /></label>
         <div class="color-row">

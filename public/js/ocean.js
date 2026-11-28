@@ -1,3 +1,5 @@
+import { createTank } from './tank.js';
+import { previewBounds } from './framing.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadActor, applyAppearance } from './actors.js';
@@ -79,6 +81,8 @@ export function createOcean(container, initialPet) {
     roughness: 0.95,
     flatShading: true,
   });
+  const rocks = [];
+  const tank = createTank(scene);
   const rockGeometry = new THREE.IcosahedronGeometry(1, 1);
   function rock(x, z, size) {
     const mesh = new THREE.Mesh(rockGeometry, rockMaterial);
@@ -86,6 +90,7 @@ export function createOcean(container, initialPet) {
     mesh.scale.set(size, size * 0.72, size * 0.85);
     mesh.rotation.set(0.2, Math.random() * 6, 0.15);
     scene.add(mesh);
+    rocks.push(mesh);
   }
   for (const [x, z, size] of [
     [-3, -0.5, 1.4],
@@ -170,6 +175,21 @@ export function createOcean(container, initialPet) {
   petStage.add(holder);
   scene.add(petStage);
   let browsing = false;
+  let pickerLayout = null,
+    tapUntil = 0;
+  const tapTarget = new THREE.Vector3();
+  const tapRipple = new THREE.Mesh(
+    new THREE.RingGeometry(0.12, 0.15, 32),
+    new THREE.MeshBasicMaterial({
+      color: 0xcdf8e9,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  scene.add(tapRipple);
+  const visualSize = () => pet.size * (pet.growth?.scale || 1);
   let editing = false,
     active = true,
     approachSpeed = 0.9;
@@ -198,6 +218,7 @@ export function createOcean(container, initialPet) {
     greetingUntil = elapsed + seconds;
   }
   function beginReaction(kind) {
+    tapUntil = 0;
     const variation = Math.random();
     profile = reactionProfile(pet.species);
     presentationYaw = profile.greetingYaw;
@@ -227,6 +248,7 @@ export function createOcean(container, initialPet) {
   }
   function greet() {
     clearFood();
+    if (pet.phase && pet.phase !== 'home' && !editing && !browsing) return;
     beginReaction('call');
   }
   // GLBの口の位置を使う。クラゲは傘の下の口腕へ餌を導く。
@@ -265,8 +287,9 @@ export function createOcean(container, initialPet) {
       }
       actor = next;
       loadedSpecies = id;
+      pickerLayout = null;
       holder.add(actor.object);
-      holder.scale.setScalar((1.65 / actor.length) * pet.size);
+      holder.scale.setScalar((2.15 / actor.length) * visualSize());
       holder.position.set(innerWidth < 650 ? -0.35 : -1.2, 0.1, -1.5);
       holder.rotation.y = 0.6;
       $('pet-name').textContent = pet.name;
@@ -292,7 +315,7 @@ export function createOcean(container, initialPet) {
     food = [];
   }
   function feed() {
-    if (!actor) return;
+    if (!actor || (pet.phase && pet.phase !== 'home')) return;
     clearFood();
     beginReaction('feed');
     // 到着予定の頭の先に餌を置く。頭上に置いて素通りするのを防ぐ。
@@ -323,21 +346,67 @@ export function createOcean(container, initialPet) {
   }
   function updatePet(dt) {
     if (!actor) return;
+    holder.visible = browsing || editing || pet.phase === 'home' || !pet.phase;
     if (browsing) {
       actor.setMotion('swim');
-      // 選択中は種の全体像を優先し、個体の大きさは編集画面で反映する。
-      const compact = innerHeight < 600;
-      holder.scale.setScalar((compact ? 1 : 1.65) / actor.length);
-      holder.position.lerp(
-        new THREE.Vector3(0, compact ? 1.15 : 0.65, 1.05),
-        1 - Math.exp(-dt * 4),
-      );
-      desiredRotation.setFromAxisAngle(yAxis, pet.species === 'manta' ? -0.25 : -0.95);
-      if (pet.species === 'manta')
-        desiredRotation.multiply(new THREE.Quaternion().setFromAxisAngle(xAxis, 0.3));
-      holder.quaternion.slerp(desiredRotation, 1 - Math.exp(-dt * 3));
+      if (!pickerLayout) {
+        const rect = $('picker-swipe').getBoundingClientRect();
+        desiredRotation.setFromAxisAngle(yAxis, pet.species === 'manta' ? -0.3 : -1.15);
+        if (pet.species === 'manta')
+          desiredRotation.multiply(new THREE.Quaternion().setFromAxisAngle(xAxis, 0.38));
+        const bounds = previewBounds(actor.object, holder, desiredRotation);
+        const dimensions = bounds.getSize(new THREE.Vector3());
+        const ray = new THREE.Raycaster();
+        ray.setFromCamera(
+          new THREE.Vector2(
+            ((rect.left + rect.width / 2) / innerWidth) * 2 - 1,
+            1 - ((rect.top + rect.height / 2) / innerHeight) * 2,
+          ),
+          camera,
+        );
+        const target = ray.ray.intersectPlane(
+          new THREE.Plane(new THREE.Vector3(0, 0, 1), -1.05),
+          new THREE.Vector3(),
+        );
+        const worldHeight =
+          2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * (camera.position.z - 1.05);
+        const scale =
+          Math.min(
+            (worldHeight * rect.height) / innerHeight / dimensions.y,
+            (worldHeight * camera.aspect * rect.width) / innerWidth / dimensions.x,
+          ) * 0.78;
+        const center = bounds.getCenter(new THREE.Vector3()).multiplyScalar(scale);
+        pickerLayout = { target: target.sub(center), scale, rotation: desiredRotation.clone() };
+      }
+      holder.scale.setScalar(pickerLayout.scale);
+      holder.position.copy(pickerLayout.target);
+      holder.quaternion.copy(pickerLayout.rotation);
       actor.update(dt);
       return;
+    }
+    if (!holder.visible) {
+      clearFood();
+      tapRipple.material.opacity = 0;
+      tapUntil = 0;
+      return;
+    }
+    if (elapsed < tapUntil) {
+      const dx = tapTarget.x - holder.position.x,
+        dz = tapTarget.z - holder.position.z;
+      desiredRotation.setFromAxisAngle(yAxis, headingTo(dx, dz, holder.rotation.y));
+      holder.quaternion.slerp(desiredRotation, 1 - Math.exp(-dt * 3));
+      holder.position.lerp(tapTarget, 1 - Math.exp(-dt * 1.5));
+      actor.update(dt);
+      tapRipple.material.opacity = Math.min(0.7, (tapUntil - elapsed) / 3);
+      tapRipple.scale.setScalar(1 + (1 - tapRipple.material.opacity) * 2);
+      return;
+    }
+    tapRipple.material.opacity = 0;
+    if (tapUntil) {
+      tapUntil = 0;
+      reaction.transition('swimming');
+      mode = 'swimming';
+      $('activity').textContent = 'のんびり遊泳中';
     }
     const previousMode = mode;
     const facing = greetingRotation;
@@ -450,6 +519,7 @@ export function createOcean(container, initialPet) {
     renderer.render(scene, camera);
   });
   function resize() {
+    pickerLayout = null;
     if (editing && innerWidth < 650) {
       camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.22, innerWidth, innerHeight);
     } else {
@@ -463,7 +533,7 @@ export function createOcean(container, initialPet) {
   addEventListener('resize', resize);
   resize();
   $('call').onclick = () => {
-    if (actor) {
+    if (actor && (pet.phase === 'home' || !pet.phase)) {
       actor.setMotion('swim');
       clearFood();
       greet();
@@ -478,6 +548,9 @@ export function createOcean(container, initialPet) {
   renderer.domElement.addEventListener('pointerup', (e) => {
     if (
       !actor ||
+      browsing ||
+      editing ||
+      (pet.phase && pet.phase !== 'home') ||
       !pointerStart ||
       Math.hypot(e.clientX - pointerStart.x, e.clientY - pointerStart.y) > 8
     )
@@ -488,7 +561,28 @@ export function createOcean(container, initialPet) {
       ),
       ray = new THREE.Raycaster();
     ray.setFromCamera(pointer, camera);
-    if (ray.intersectObject(holder, true).length) greet();
+    if (ray.intersectObject(holder, true).length) {
+      greet();
+      tell('気づいて、ひれを揺らしてくれました。');
+      return;
+    }
+    const point = ray.ray.intersectPlane(
+      new THREE.Plane(new THREE.Vector3(0, 0, 1), 0),
+      new THREE.Vector3(),
+    );
+    if (!point) return;
+    tapTarget.set(
+      THREE.MathUtils.clamp(point.x, -2.3, 2.3),
+      THREE.MathUtils.clamp(point.y, -0.8, 1.1),
+      0,
+    );
+    clearFood();
+    actor.setMotion('swim');
+    tapUntil = elapsed + 4;
+    tapRipple.position.copy(tapTarget);
+    tapRipple.quaternion.copy(camera.quaternion);
+    $('activity').textContent = '指のほうへ泳いでいます';
+    tell('そっち？ 気になったみたい。');
   });
 
   let neighborsGeneration = 0;
@@ -551,22 +645,34 @@ export function createOcean(container, initialPet) {
       polar: [0x3b788e, 0xa1b7b5],
     };
     const palette = palettes[value.sea.biome] || palettes.blue;
+    const config = value.home;
+    tank.show(!browsing);
+    if (config) tank.set(config);
     scene.background.setHex(palette[0]);
     scene.fog.color.setHex(palette[0]);
-    floorMaterial.color.setHex(palette[1]);
+    floorMaterial.color.setHex(
+      config ? { pearl: 0xa0c2bd, gold: 0xb5a87c, dark: 0x405c66 }[config.sand] : palette[1],
+    );
+    sun.color.setHex(
+      config?.light === 'sunset' ? 0xffb58d : config?.light === 'moon' ? 0x8cbfe8 : 0xffe1b5,
+    );
+    sun.intensity = config?.light === 'moon' ? 1.5 : 3.5;
+    for (const rock of rocks) rock.visible = !config || config.decor !== 'minimal';
     for (const weed of weeds) {
-      weed.group.visible = value.sea.biome !== 'polar';
+      weed.group.visible = config ? config.decor === 'garden' : value.sea.biome !== 'polar';
       weed.group.scale.y = value.sea.biome === 'kelp' ? 1.5 : 0.75;
     }
   }
   async function setPet(value) {
     const changed = pet.species !== value.species;
+    const arrived = pet.phase !== 'home' && value.phase === 'home';
     pet = value;
     $('pet-name').textContent = pet.name;
     if (changed || !actor || loadedSpecies !== pet.species) return changeFish(pet.species);
     else {
       applyAppearance(actor, pet);
-      holder.scale.setScalar((1.65 / actor.length) * pet.size);
+      holder.scale.setScalar((2.15 / actor.length) * visualSize());
+      if (arrived) greet();
       return true;
     }
   }
@@ -590,11 +696,13 @@ export function createOcean(container, initialPet) {
     setPet,
     setBrowsing(value) {
       browsing = value;
+      pickerLayout = null;
+      tank.show(!value);
       controls.enabled = !value;
       clearFood();
       resetView();
       if (!value && actor) {
-        holder.scale.setScalar((1.65 / actor.length) * pet.size);
+        holder.scale.setScalar((2.15 / actor.length) * visualSize());
         greet();
       }
     },

@@ -41,6 +41,9 @@ test('水槽の見た目だけなら居場所を変えず保存し、不正設�
   setHome(pet, { sand: 'dark', decor: 'coral', light: 'moon' }, 10);
   assert.equal(pet.home.decor, 'coral');
   assert.deepEqual(pet.journey, journey);
+  setHome(pet, { light: 'auto' }, 15);
+  assert.equal(pet.home.light, 'auto');
+  assert.deepEqual(pet.journey, journey);
   const before = structuredClone(pet);
   assert.throws(() => setHome(pet, { sand: 'gold', light: 'script' }, 20));
   assert.deepEqual(pet, before);

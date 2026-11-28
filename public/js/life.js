@@ -8,7 +8,7 @@ export const MAX_TRIP_MS = 15 * 60000;
 export const TANK_OPTIONS = Object.freeze({
   sand: ['pearl', 'gold', 'dark'],
   decor: ['garden', 'coral', 'rocks', 'minimal'],
-  light: ['day', 'sunset', 'moon'],
+  light: ['day', 'sunset', 'moon', 'auto'],
 });
 export const DEFAULT_TANK = Object.freeze({ sand: 'pearl', decor: 'garden', light: 'day' });
 export function growthAt(createdAt, now) {

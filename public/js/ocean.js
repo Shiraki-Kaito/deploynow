@@ -970,7 +970,7 @@ export function createOcean(container, initialPet) {
     const config = value.home;
     tank.show(!browsing);
     if (config) tank.set(config);
-    lighting.set(config?.light ?? 'day', palette[0]);
+    lighting.set(config?.light ?? 'day', palette[0], config?.point?.[0] ?? 0);
     floorMaterial.color.setHex(
       config ? { pearl: 0xa0c2bd, gold: 0xb5a87c, dark: 0x405c66 }[config.sand] : palette[1],
     );

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seaLightAt } from './sea-light.js';
 
 // 水中で魚の色が判別できる補助光を残す、演出用の照明設定。
 const moods = {
@@ -58,19 +59,34 @@ export function createAquariumLighting({
   renderer,
 }) {
   let target = null;
+  let automatic = false,
+    longitude = 0,
+    seaColor = 0x167e98,
+    currentMood = null;
   const background = new THREE.Color(),
     sunColor = new THREE.Color(),
     fillColor = new THREE.Color(),
     rimColor = new THREE.Color();
+  function applyMood(name) {
+    currentMood = name;
+    target = moods[name] ?? moods.day;
+    background.setHex(seaColor).lerp(new THREE.Color(target.haze), target.hazeMix);
+    sunColor.setHex(target.sun);
+    fillColor.setHex(target.fill);
+    rimColor.setHex(target.rim);
+  }
   return {
-    set(name, seaColor) {
-      target = moods[name] ?? moods.day;
-      background.setHex(seaColor).lerp(new THREE.Color(target.haze), target.hazeMix);
-      sunColor.setHex(target.sun);
-      fillColor.setHex(target.fill);
-      rimColor.setHex(target.rim);
+    set(name, color, seaLongitude = 0, now = Date.now()) {
+      automatic = name === 'auto';
+      longitude = seaLongitude;
+      seaColor = color;
+      applyMood(automatic ? seaLightAt(now, longitude) : name);
     },
-    update(dt) {
+    update(dt, now = Date.now()) {
+      if (automatic) {
+        const mood = seaLightAt(now, longitude);
+        if (mood !== currentMood) applyMood(mood);
+      }
       if (!target) return;
       const amount = 1 - Math.exp(-dt * 4);
       const approach = (object, key, value) => {

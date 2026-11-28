@@ -81,3 +81,29 @@ test('選択の輪は移動と削除に追従し、接地影のテクスチャ�
   assert.equal(disposed, textures);
   assert.ok(textures > 0);
 });
+
+test('海藻は揺れても各葉の根元が砂から動かない', () => {
+  const scene = new THREE.Scene(),
+    tank = createTank(scene);
+  tank.set({ decorations: [{ id: 'kelp', type: 'kelp', x: 1, z: -2, scale: 1.8, rotation: 125 }] });
+  const roots = new Map();
+  for (const time of [0, 1, 3, 7, 12]) {
+    tank.update(time);
+    scene.updateMatrixWorld(true);
+    scene.traverse((part) => {
+      if (part.userData.sway === undefined) return;
+      const vertices = part.geometry.attributes.position;
+      for (let i = 0; i < vertices.count; i++) {
+        if (Math.abs(vertices.getY(i)) > 1e-6) continue;
+        const p = new THREE.Vector3()
+          .fromBufferAttribute(vertices, i)
+          .applyMatrix4(part.matrixWorld);
+        assert.ok(Math.abs(p.y - TANK_FLOOR) < 1e-6);
+        const key = `${part.uuid}:${i}`;
+        if (roots.has(key)) assert.ok(p.distanceTo(roots.get(key)) < 1e-6);
+        else roots.set(key, p);
+      }
+    });
+  }
+  assert.ok(roots.size >= 5);
+});

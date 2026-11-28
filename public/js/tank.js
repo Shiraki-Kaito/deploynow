@@ -42,10 +42,11 @@ function ornament(type) {
         y = positions.getY(i),
         z = positions.getZ(i);
       const uneven = 0.94 + 0.04 * Math.sin(x * 5 + z * 4) * Math.cos(y * 5 - z * 3);
-      positions.setXYZ(i, x * uneven, y * uneven, z * uneven);
+      // 底を広い面にして、球が砂の上に浮いて見える輪郭を避ける。
+      positions.setXYZ(i, x * uneven, Math.max(-0.65, y * uneven), z * uneven);
     }
     rock.computeVertexNormals();
-    add(rock, [0, 0.38, 0], [0.47, 0.42, 0.36], 0.15);
+    add(rock, [0, 0.27, 0], [0.47, 0.42, 0.36]);
     add(new THREE.IcosahedronGeometry(1, 1), [0.24, 0.14, 0.12], [0.19, 0.2, 0.22]);
   } else if (type === 'coral') {
     const branch = (from, to, radius) => {
@@ -78,6 +79,10 @@ function ornament(type) {
       const vertices = geometry.attributes.position;
       for (let vertex = 0; vertex < vertices.count; vertex++) {
         const t = THREE.MathUtils.clamp((vertices.getY(vertex) + height / 2) / height, 0, 1);
+        if (t < 1e-6) {
+          vertices.setXYZ(vertex, 0, -height / 2, 0);
+          continue;
+        }
         vertices.setX(
           vertex,
           vertices.getX(vertex) * Math.pow(Math.sin(Math.PI * t), 0.6) +
@@ -86,12 +91,9 @@ function ornament(type) {
         vertices.setZ(vertex, Math.sin(t * 4 + i) * 0.06 * t);
       }
       geometry.computeVertexNormals();
-      const blade = add(
-        geometry,
-        [(i - 2) * 0.09, height / 2, Math.sin(i) * 0.1],
-        [1, 1, 1],
-        (i - 2) * 0.12,
-      );
+      // 揺れの支点を葉の中心ではなく、砂に付いた根元へ移す。
+      geometry.translate(0, height / 2, 0);
+      const blade = add(geometry, [(i - 2) * 0.09, 0, Math.sin(i) * 0.1], [1, 1, 1], (i - 2) * 0.1);
       blade.userData.sway = i * 1.7;
       blade.userData.baseAngle = blade.rotation.z;
     }

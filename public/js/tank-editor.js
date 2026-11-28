@@ -8,6 +8,14 @@ import {
 } from './tank-layout.js';
 const $ = (id) => document.getElementById(id);
 const round = (value) => Math.round(value * 100) / 100;
+const NUDGE_STEP = 0.1;
+const ROTATION_STEP = 15;
+const NUDGE_MOVES = {
+  left: [-NUDGE_STEP, 0],
+  right: [NUDGE_STEP, 0],
+  up: [0, -NUDGE_STEP],
+  down: [0, NUDGE_STEP],
+};
 
 /** 上面図の操作と編集中の配置を所有する。保存はhome-uiが担当する。 */
 export function createTankEditor(onChange, onSelection = () => {}) {
@@ -50,9 +58,14 @@ export function createTankEditor(onChange, onSelection = () => {}) {
       button.style.left = `${((item.x + 2.8) / 5.6) * 100}%`;
       button.style.top = `${((item.z + 4) / 4.6) * 100}%`;
       button.style.width = `${((shape.radius * 2 * item.scale) / 5.6) * 100}%`;
+      button.style.height = `${((shape.radius * 2 * item.scale) / 4.6) * 100}%`;
       button.style.background = shape.color;
-      button.style.transform = `translate(-50%,-50%) rotate(${item.rotation}deg)`;
-      button.textContent = item.type === 'rock' ? '◆' : item.type === 'coral' ? '✣' : '❧';
+      button.style.transform = 'translate(-50%,-50%)';
+      const symbol = document.createElement('span');
+      // 上から見ると、Three.js の正のY回転は画面上の反時計回り。
+      symbol.style.transform = `rotate(${-item.rotation}deg)`;
+      symbol.textContent = item.type === 'rock' ? '◆' : item.type === 'coral' ? '✣' : '❧';
+      button.append(symbol);
       button.onclick = () => {
         selected = item.id;
         render();
@@ -91,6 +104,20 @@ export function createTankEditor(onChange, onSelection = () => {}) {
     render();
     onChange();
   }
+  function nudge(deltaX, deltaZ, rotationDelta = 0) {
+    const item = selectedItem();
+    if (!item) return;
+    const next = translatedDecoration(item, deltaX, deltaZ);
+    const rotation = rotationDelta ? (item.rotation + rotationDelta + 360) % 360 : item.rotation;
+    if (item.x === next.x && item.z === next.z && item.rotation === rotation) return;
+    remember();
+    Object.assign(item, next, { rotation });
+    changed();
+  }
+  for (const button of document.querySelectorAll('[data-nudge]'))
+    button.onclick = () => nudge(...NUDGE_MOVES[button.dataset.nudge]);
+  $('rotate-left').onclick = () => nudge(0, 0, ROTATION_STEP);
+  $('rotate-right').onclick = () => nudge(0, 0, -ROTATION_STEP);
   for (const button of document.querySelectorAll('[data-add-decor]'))
     button.onclick = () => {
       if (items.length >= MAX_DECORATIONS) return;
@@ -185,23 +212,14 @@ export function createTankEditor(onChange, onSelection = () => {}) {
   map.addEventListener('pointercancel', stop);
   map.addEventListener('lostpointercapture', stop);
   map.addEventListener('keydown', (event) => {
-    const moves = {
-      ArrowLeft: [-0.1, 0],
-      ArrowRight: [0.1, 0],
-      ArrowUp: [0, -0.1],
-      ArrowDown: [0, 0.1],
-    };
-    const move = moves[event.key],
+    const move = event.key.startsWith('Arrow')
+        ? NUDGE_MOVES[event.key.slice(5).toLowerCase()]
+        : null,
       button = event.target.closest('[data-id]');
     if (!move || !button) return;
     event.preventDefault();
     selected = button.dataset.id;
-    const item = selectedItem();
-    const next = translatedDecoration(item, move[0], move[1]);
-    if (item.x === next.x && item.z === next.z) return;
-    remember();
-    Object.assign(item, next);
-    changed();
+    nudge(...move);
     map.querySelector(`[data-id="${selected}"]`).focus();
   });
   return {

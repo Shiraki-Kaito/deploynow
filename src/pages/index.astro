@@ -174,6 +174,10 @@
             <label class="decor-select-label">選択中の飾り<select id="decor-selection" aria-label="飾りを一覧から選ぶ"></select></label>
             <p class="note">ドラッグで移動。重なった飾りは一覧から選べます。水槽内の光の輪が目印です。</p>
         <fieldset id="decoration-controls" hidden><legend id="decoration-name"></legend>
+          <div class="decor-nudge" role="group" aria-label="選んだ飾りを少しずつ動かす">
+            <button type="button" data-nudge="left" aria-label="飾りを左へ少し移動">←</button><button type="button" data-nudge="up" aria-label="飾りを奥へ少し移動">↑</button><button type="button" data-nudge="down" aria-label="飾りを手前へ少し移動">↓</button><button type="button" data-nudge="right" aria-label="飾りを右へ少し移動">→</button>
+            <button type="button" id="rotate-left" aria-label="飾りを左に15度回す">↶</button><button type="button" id="rotate-right" aria-label="飾りを右に15度回す">↷</button>
+          </div>
           <label>左右 <output id="decor-x-value"></output><input id="decor-x" type="range" min="-2.8" max="2.8" step="0.01" /></label>
           <label>奥・手前 <output id="decor-z-value"></output><input id="decor-z" type="range" min="-4" max="0.6" step="0.01" /></label>
           <label>大きさ <output id="decor-scale-value"></output><input id="decor-scale" type="range" min="0.5" max="1.8" step="0.05" /></label>

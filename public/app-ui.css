@@ -1066,13 +1066,30 @@ body[data-choosing='true'] > #away-card {
 }
 #tank-map button {
   position: absolute;
-  aspect-ratio: 1;
-  min-width: 22px;
   border: 2px solid transparent;
   border-radius: 42%;
   padding: 0;
   color: #123c48;
   cursor: grab;
+}
+#tank-map button span {
+  display: inline-block;
+  font-size: 12px;
+}
+.decor-nudge {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  margin: 4px 0 12px;
+}
+.decor-nudge button {
+  min-height: 44px;
+  border: 1px solid #8acac366;
+  border-radius: 9px;
+  color: #e0f5ed;
+  background: #176778;
+  padding: 4px;
+  font-size: 20px;
 }
 #tank-map button[aria-pressed='true'] {
   border-color: #fff3bc;

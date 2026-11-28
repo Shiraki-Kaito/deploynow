@@ -47,6 +47,7 @@ test('飾りの回転と識別子変更は航路を保ち、回避範囲の変�
   const original = [center];
   const rotated = [{ ...center, id: 'renamed', rotation: 125 }];
   assert.equal(obstacleKey(original), obstacleKey(rotated));
+  assert.equal(obstacleKey(original), obstacleKey([{ ...center, color: '#af7ac5' }]));
   const body = { radius: 0.5, halfHeight: 0.2 };
   assert.deepEqual(
     new TankNavigation(original, body).nodes,

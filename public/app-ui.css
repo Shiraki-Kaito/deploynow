@@ -1056,6 +1056,7 @@ body[data-choosing='true'] > #away-card {
 }
 #tank-map {
   position: relative;
+  overflow: hidden;
   height: 210px;
   border: 1px solid #81c5c9;
   border-radius: 16px;
@@ -1102,6 +1103,11 @@ body[data-choosing='true'] > #away-card {
 }
 #decoration-controls label {
   margin: 9px 0;
+}
+#decor-color {
+  height: 44px;
+  padding: 4px;
+  cursor: pointer;
 }
 #decoration-controls output {
   float: right;

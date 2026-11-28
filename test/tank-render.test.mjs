@@ -4,6 +4,38 @@ import * as THREE from 'three';
 import { createTank } from '../public/js/tank.js';
 import { DECOR_TYPES, TANK_FLOOR } from '../public/js/tank-layout.js';
 
+test('飾りの色変更は形状と材質を再利用し、隣の飾りと接地影を変えない', () => {
+  for (const type of Object.keys(DECOR_TYPES)) {
+    const scene = new THREE.Scene(),
+      tank = createTank(scene);
+    const first = { id: 'one', type, x: -1, z: -1, scale: 1, rotation: 0 };
+    const second = { ...first, id: 'two', x: 1 };
+    tank.set({ decorations: [first, second] });
+    const parts = [];
+    scene.traverse((part) => {
+      if (part.isMesh)
+        parts.push({
+          part,
+          geometry: part.geometry,
+          material: part.material,
+          color: part.material.color.getHexString(),
+        });
+    });
+    tank.set({ decorations: [{ ...first, color: '#af7ac5' }, second] });
+    for (const { part, geometry, material, color } of parts) {
+      assert.equal(part.geometry, geometry);
+      assert.equal(part.material, material);
+      let owner = part;
+      while (owner.parent && !owner.userData.decorationId) owner = owner.parent;
+      const changed = owner.userData.decorationId === first.id && !part.userData.contactShadow;
+      assert.equal(part.material.color.getHexString(), changed ? 'af7ac5' : color);
+    }
+    tank.set({ decorations: [first, second] });
+    for (const { part, color } of parts) assert.equal(part.material.color.getHexString(), color);
+    tank.set({ decorations: [] });
+  }
+});
+
 test('岩の面の継ぎ目で法線が連続し、近景でも三角形の陰影が割れない', () => {
   const scene = new THREE.Scene();
   const tank = createTank(scene);

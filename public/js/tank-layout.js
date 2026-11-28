@@ -2,9 +2,9 @@
 export const TANK_FLOOR = -1.6;
 export const MAX_DECORATIONS = 18;
 export const DECOR_TYPES = {
-  rock: { name: '岩', radius: 0.55, height: 0.8, color: '#92a9b0' },
-  coral: { name: 'サンゴ', radius: 0.38, height: 1.25, color: '#efa99d' },
-  kelp: { name: '海藻', radius: 0.6, height: 1.6, color: '#79bca6' },
+  rock: { name: '岩', radius: 0.55, height: 0.8, color: '#92a9b0', materialColor: '#7b9298' },
+  coral: { name: 'サンゴ', radius: 0.38, height: 1.25, color: '#efa99d', materialColor: '#eaa297' },
+  kelp: { name: '海藻', radius: 0.6, height: 1.6, color: '#79bca6', materialColor: '#448c78' },
 };
 export const LAYOUT_BOUNDS = { minX: -2.8, maxX: 2.8, minZ: -4, maxZ: 0.6 };
 /** 元の配置からの移動量を適用し、水槽の配置範囲へ収める。 */
@@ -43,7 +43,20 @@ export function validateDecorations(input) {
     )
       throw new Error('飾りの位置・大きさ・向きが範囲外です。');
     ids.add(item.id);
-    return { id: item.id, type: item.type, x, z, scale, rotation };
+    if (
+      item.color !== undefined &&
+      (typeof item.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(item.color))
+    )
+      throw new Error('飾りの色が正しくありません。');
+    return {
+      id: item.id,
+      type: item.type,
+      x,
+      z,
+      scale,
+      rotation,
+      ...(item.color === undefined ? {} : { color: item.color.toLowerCase() }),
+    };
   });
 }
 export function presetDecorations(decor) {

@@ -20,7 +20,7 @@ function mergeStaticParts(group, material) {
 function ornament(type) {
   const group = new THREE.Group();
   const material = new THREE.MeshStandardMaterial({
-    color: type === 'rock' ? 0x7b9298 : type === 'coral' ? 0xeaa297 : 0x448c78,
+    color: DECOR_TYPES[type].materialColor,
     roughness: 0.95,
     vertexColors: true,
     side: THREE.DoubleSide,
@@ -256,6 +256,10 @@ export function createTank(scene) {
         object.position.set(item.x, TANK_FLOOR, item.z);
         object.scale.setScalar(item.scale);
         object.rotation.y = THREE.MathUtils.degToRad(item.rotation);
+        object.traverse((part) => {
+          if (part.isMesh && !part.userData.contactShadow)
+            part.material.color.set(item.color ?? DECOR_TYPES[item.type].materialColor);
+        });
       }
       updateSelection();
     },

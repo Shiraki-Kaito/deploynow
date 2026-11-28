@@ -62,7 +62,7 @@ export function createTankEditor(onChange, onSelection = () => {}) {
       button.style.top = `${((item.z + 4) / 4.6) * 100}%`;
       button.style.width = `${((shape.radius * 2 * item.scale) / 5.6) * 100}%`;
       button.style.height = `${((shape.radius * 2 * item.scale) / 4.6) * 100}%`;
-      button.style.background = shape.color;
+      button.style.background = item.color ?? shape.color;
       button.style.transform = 'translate(-50%,-50%)';
       const symbol = document.createElement('span');
       // 上から見ると、Three.js の正のY回転は画面上の反時計回り。
@@ -98,6 +98,8 @@ export function createTankEditor(onChange, onSelection = () => {}) {
       button.disabled = items.length >= MAX_DECORATIONS;
     if (!item) return;
     $('decoration-name').textContent = DECOR_TYPES[item.type].name;
+    $('decor-color').value = item.color ?? DECOR_TYPES[item.type].materialColor;
+    $('reset-decor-color').disabled = item.color === undefined;
     for (const key of ['x', 'z', 'scale', 'rotation']) {
       $('decor-' + key).value = item[key];
       $('decor-' + key + '-value').textContent =
@@ -122,6 +124,21 @@ export function createTankEditor(onChange, onSelection = () => {}) {
     Object.assign(item, next, { rotation });
     changed();
   }
+  $('decor-color').onchange = () => {
+    const item = selectedItem();
+    const color = $('decor-color').value;
+    if (!item || color === (item.color ?? DECOR_TYPES[item.type].materialColor)) return;
+    remember();
+    item.color = color;
+    changed();
+  };
+  $('reset-decor-color').onclick = () => {
+    const item = selectedItem();
+    if (!item || item.color === undefined) return;
+    remember();
+    delete item.color;
+    changed();
+  };
   for (const button of document.querySelectorAll('[data-nudge]'))
     button.onclick = () => nudge(...NUDGE_MOVES[button.dataset.nudge]);
   $('rotate-left').onclick = () => nudge(0, 0, ROTATION_STEP);

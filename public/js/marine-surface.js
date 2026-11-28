@@ -3,7 +3,7 @@ import * as THREE from 'three';
 const BODY_RINGS = 80;
 const BODY_SIDES = 40;
 const FIN_EDGE_SAMPLES = 48;
-const FIN_SUBDIVISIONS = 2;
+const FIN_SUBDIVISIONS = 3;
 
 /** 制作座標の断面を補間する。z方向の順序を維持し、細い尾でも負の半径を作らない。 */
 export function sampleSection(profile, z) {
@@ -48,7 +48,10 @@ export function bodyGeometry(profile, top, belly) {
       uv.push(ring / BODY_RINGS, j / BODY_SIDES);
       const edge = -0.15 + 0.025 * Math.sin(z * 32) + 0.02 * Math.sin(z * 71);
       const pale = 1 - THREE.MathUtils.smoothstep(y, edge - 0.2, edge + 0.04);
-      const color = dorsal.clone().lerp(ventral, pale);
+      const color = dorsal
+        .clone()
+        .multiplyScalar(0.83 + 0.24 * (1 - Math.max(0, y)))
+        .lerp(ventral, pale);
       colors.push(color.r, color.g, color.b);
       if (ring < BODY_RINGS && j < BODY_SIDES) {
         const k = ring * (BODY_SIDES + 1) + j,
@@ -177,14 +180,15 @@ export function addMarineSkin(material, pattern = 'plain') {
       `
       vec3 mp=marinePosition;
       float grain=marineNoise(mp*185.0),mottle=marineNoise(mp*21.0)*.65+marineNoise(mp*49.0)*.35;
-      diffuseColor.rgb*=.9+mottle*.19;
+      float pores=marineNoise(mp*vec3(470.,390.,430.));
+      diffuseColor.rgb*=.88+mottle*.22+(pores-.5)*.055;
       ${
         patternId === 1
           ? `vec3 mn=abs(marineModelNormal);
       vec2 plane=mn.y>mn.x?mp.zx:mp.zy;
-      vec2 cell=plane*vec2(35.,55.);vec2 ci=floor(cell);vec2 offset=vec2(marineHash(vec3(ci,2.)),marineHash(vec3(ci,7.)))*.32;
-      float spot=1.-smoothstep(.1,.18,length(fract(cell)-.5-offset+.16));
-      float stripe=(1.-smoothstep(.02,.06,abs(fract(mp.z*17.5)-.5)))*.23;
+      vec2 cell=plane*vec2(31.,47.); cell+=vec2(marineNoise(mp*18.),marineNoise(mp*22.+3.))*.42;vec2 ci=floor(cell);vec2 offset=vec2(marineHash(vec3(ci,2.)),marineHash(vec3(ci,7.)))*.32;
+      float spot=1.-smoothstep(.08,.18,length(fract(cell)-.5-offset+.16));
+      float stripe=(1.-smoothstep(.02,.06,abs(fract(mp.z*15.5+marineNoise(mp*14.)*.16)-.5)))*.065;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.77,.83,.76),max(spot,stripe)*smoothstep(-.014,.025,mp.y)*.85);`
           : ''
       }
@@ -209,7 +213,7 @@ export function addMarineSkin(material, pattern = 'plain') {
       if(abs(det)>1.e-10) normal=normalize(abs(det)*normal-sign(det)*(dFdx(skinHeight)*rx+dFdy(skinHeight)*ry));`,
     );
   };
-  material.customProgramCacheKey = () => `marine-skin-v2-${pattern}`;
+  material.customProgramCacheKey = () => `marine-skin-v3-${pattern}`;
   material.userData.skinPattern = pattern;
   return material;
 }

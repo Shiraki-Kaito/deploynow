@@ -8,16 +8,16 @@ const PROFILE = [
   [-0.34, 0.052, 0.056, 0.004],
   [-0.19, 0.079, 0.085, 0.006],
   [-0.02, 0.108, 0.116, 0.008],
-  [0.13, 0.116, 0.124, 0.01],
-  [0.25, 0.105, 0.106, 0.014],
-  [0.35, 0.082, 0.077, 0.018],
-  [0.44, 0.053, 0.047, 0.019],
-  [0.51, 0.023, 0.022, 0.016],
-  [0.548, 0.0005, 0.001, 0.013],
+  [0.13, 0.137, 0.151, 0.008],
+  [0.25, 0.128, 0.129, 0.012],
+  [0.35, 0.105, 0.091, 0.015],
+  [0.44, 0.07, 0.052, 0.018],
+  [0.49, 0.037, 0.027, 0.018],
+  [0.518, 0.0005, 0.001, 0.018],
 ];
 const BODY_RINGS = 96;
 const BODY_SIDES = 48;
-const topColor = new THREE.Color('#536773');
+const topColor = new THREE.Color('#465965');
 const bellyColor = new THREE.Color('#e3e3d9');
 
 function surface(color, tintable = true) {
@@ -103,7 +103,9 @@ function bodySurface(root, skin) {
       const white = 1 - THREE.MathUtils.smoothstep(vertical, boundary - 0.09, boundary + 0.04);
       const color = topColor
         .clone()
-        .multiplyScalar(1 + 0.045 * Math.sin(z * 24 + angle * 6))
+        .multiplyScalar(
+          0.82 + 0.26 * (1 - Math.max(0, vertical)) + 0.025 * Math.sin(z * 24 + angle * 6),
+        )
         .lerp(bellyColor, white);
       colors.push(color.r, color.g, color.b);
       if (ring < BODY_RINGS && spoke < BODY_SIDES) {
@@ -133,7 +135,7 @@ function bodySurface(root, skin) {
   return addMesh(root, geometry, skin, 'great-white-body');
 }
 
-// 前縁に厚み、後縁と先端に薄さを持たせた閉じたひれ。中心への放射分割で板状の反射を防ぐ。
+// 前縁に厚み、後縁と先端に薄さを持たせた閉じたひれ。凹形状を保つ分割で尾の切れ込みを維持する。
 function sculptedFin(parent, outline, axis, thickness, skin, name) {
   const geometry = finGeometry(outline, axis, thickness, topColor);
   const material = addMarineSkin(skin.clone());
@@ -144,7 +146,7 @@ function sculptedFin(parent, outline, axis, thickness, skin, name) {
 /** ホホジロザメ専用の造形。動作・所有権・色編集は既存actorが管理する。 */
 export function buildGreatWhite(root, animation, details) {
   const skin = skinMaterial(),
-    groove = surface('#29383b', false),
+    groove = surface('#485458', false),
     lip = surface('#858b86', false);
   const body = bodySurface(root, skin);
   animation.bodies.push({ mesh: body, original: body.geometry.attributes.position.array.slice() });
@@ -199,10 +201,10 @@ export function buildGreatWhite(root, animation, details) {
         ]);
       }
       // 五本すべてが識別点なので軽量モードでも残す。
-      line(root, points, groove, 0.0012, 'gill-slit');
+      line(root, points, groove, 0.0008, 'gill-slit');
     }
     const pectoral = new THREE.Group();
-    pectoral.position.set(side * 0.088, -0.04, 0.118);
+    pectoral.position.set(side * 0.105, -0.053, 0.118);
     root.add(pectoral);
     sculptedFin(
       pectoral,

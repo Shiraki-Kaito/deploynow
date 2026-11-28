@@ -168,19 +168,19 @@ const SHARK_PROFILE = [
   [0.05, 0.112, 0.102],
   [0.2, 0.102, 0.087],
   [0.32, 0.079, 0.062],
-  [0.4, 0.044, 0.033],
-  [0.46, 0.001, 0.002],
+  [0.4, 0.048, 0.033],
+  [0.442, 0.001, 0.002],
 ];
 
 function shark(root, variant, animation, details) {
   const whale = variant === 'whale_shark',
     hammer = variant === 'hammerhead';
   const zebra = variant === 'zebra_shark';
-  const top = whale ? 0x326477 : zebra ? 0xb9a779 : hammer ? 0x728e91 : 0x819b9c;
+  const top = whale ? 0x3a5963 : zebra ? 0xaa946d : hammer ? 0x586b6b : 0x637b7b;
   const belly = whale ? 0xc1d4ca : zebra ? 0xe4d7b5 : 0xe2e5d8;
   const surface = material(top),
     underside = material(belly);
-  const groove = material(whale ? 0x203d48 : 0x31494b, false);
+  const groove = material(whale ? 0x30464c : 0x596968, false);
   const profile = whale
     ? [
         [-0.43, 0.025, 0.031],
@@ -288,7 +288,7 @@ function shark(root, variant, animation, details) {
           z - 0.006 * Math.sin((j / 10) * Math.PI),
         ]);
       }
-      const gill = curvedLine(root, points, groove, 0.00125);
+      const gill = curvedLine(root, points, groove, whale ? 0.0011 : 0.0008);
       gill.name = 'gill-slit';
     }
     if (!hammer) {
@@ -309,7 +309,7 @@ function shark(root, variant, animation, details) {
       [
         [0, 0, 0.035],
         [side * (zebra ? 0.22 : 0.28), zebra ? -0.015 : -0.04, -0.18],
-        [side * 0.19, -0.025, -0.21],
+        [side * 0.12, -0.018, -0.145],
         [side * 0.035, 0, -0.105],
       ],
       surface,
@@ -347,8 +347,8 @@ function shark(root, variant, animation, details) {
       root,
       [
         [0, 0.077, 0.11],
-        [0, hammer ? 0.34 : 0.29, -0.065],
-        [0, 0.1, -0.15],
+        [0, hammer ? 0.275 : whale ? 0.235 : 0.225, -0.065],
+        [0, 0.105, -0.105],
         [0, 0.066, -0.16],
       ],
       surface,
@@ -395,11 +395,16 @@ function shark(root, variant, animation, details) {
       tail,
       [
         [0, 0.014, 0],
-        [0, 0.255, -0.23],
-        [0, 0.22, -0.26],
-        [0, 0.02, -0.16],
-        [0, -0.145, -0.23],
-        [0, -0.12, -0.14],
+        [0, 0.11, -0.095],
+        [0, 0.245, -0.215],
+        [0, 0.255, -0.235],
+        [0, 0.185, -0.205],
+        [0, 0.07, -0.11],
+        [0, 0.012, -0.085],
+        [0, -0.055, -0.12],
+        [0, -0.145, -0.205],
+        [0, -0.13, -0.17],
+        [0, -0.055, -0.06],
         [0, -0.015, 0.005],
       ],
       surface,

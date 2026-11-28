@@ -114,7 +114,10 @@
       aria-label="比較する生きもの"
       style="pointer-events: auto"
     ></select>
+  <label style="pointer-events:auto;display:block;margin-top:10px">並べて比較
+    <select id="reference-species" aria-label="比較用の既存魚"><option value="">なし</option></select></label>
   </header>
+  <div id="reference-label" style="position:absolute;right:28px;top:32px;color:#b4d4d5;pointer-events:none"></div>
   <div id="status" role="status">読み込み中</div>
   <nav aria-label="モデルの表示">
     <button data-view="side">横から</button><button data-view="front">正面</button

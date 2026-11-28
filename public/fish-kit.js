@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { MARINE_DEFORM, MARINE_SURFACE_HEAD, MARINE_SURFACE } from "./js/marine-shaders.js";
 import { sharkProfile, photoMotionProfile, photoMouthAngle } from "./js/photo-motion.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import "three/addons/utils/BufferGeometryUtils.js";
@@ -8938,6 +8939,11 @@ if (part == 4.0 && uPectNew.x > 0.0) {
   mat3 Rall = Rab * Rdn;
   fishP = piv + Rall * q;
   objectNormal = Rall * (Rfe * objectNormal);
+} else if (part == 4.0 && uVerticalSwim > 0.5) {
+  // 長い胸びれは付け根を保ち、尾の周期に合わせて小さく上下する。
+  float sd = sign(piv.z);
+  float pitch = 0.08 * sin(6.2831853 * cyc - fw * 0.5) + 0.10 * uFinMove.w * sd;
+  R = rotAxis(vec3(1.0, 0.0, 0.0), -sd * fw * clamp(pitch, -0.18, 0.18));
 } else if (part == 4.0 && uShark > 0.5) {
   // すでに側方へ張り出した胸びれを、付け根で小さく傾けて操舵する。
   float sd = sign(piv.z);
@@ -8993,13 +8999,13 @@ if (finH != 0.0 && part != 4.0 && flutter.z >= 0.0) {
   float mph = 6.2831853 * (mhz * uFinMove.x + fishHash(mid * 3.0 + uFlut.w * 5.0));
   float side = finH > 0.0 ? 1.0 : -1.0;
   float tilt = side * (uFinMove.y * (sin(mph) + 0.5 * sin(2.3 * mph + 1.1)) + uFinMove.w);
-  tilt *= mix(1.0, 0.15, uShark);
+  tilt *= mix(1.0, 0.15, max(uShark, uVerticalSwim));
   float fhz = mix(0.2, 0.6, fishHash(mid * 9.0 + uFlut.w * 13.0));
   float fph = 6.2831853 * (fhz * uFinMove.x + fishHash(mid * 4.0 + uFlut.w * 3.0));
   float fold = uFinMove.z + uFinMove2.x * (0.7 * sin(fph) + 0.3 * sin(2.6 * fph + 0.8));
   fold += uFinMove2.z * finWhim(mid + uFlut.w * 3.1, uFinMove.x);
   fold = clamp(fold, 0.0, 1.0) * uFinMove2.w;
-  fold *= mix(1.0, 0.08, uShark);
+  fold *= mix(1.0, 0.08, max(uShark, uVerticalSwim));
   float h = abs(finH);
   vec3 base = vec3(fishP.x, fishP.y - finH, fishP.z);
   vec2 ray = vec2(-h * sin(fold), finH * cos(fold));
@@ -9084,7 +9090,9 @@ if (uBend2.x != 0.0) {
 }
 if (part == 3.0 && uBreathe.y != 0.0) {
   float tw = clamp(flutter.x, 0.0, 1.0);
-  fishP.z += uBreathe.y * uLen * amp * (uEnv.x + uEnv.y + uEnv.z) * tw * tw * cos(6.2831853 * (fs / uLam - cyc));
+  float tailFlex = uBreathe.y * uLen * amp * (uEnv.x + uEnv.y + uEnv.z) * tw * tw * cos(6.2831853 * (fs / uLam - cyc));
+  fishP.y += tailFlex * uVerticalSwim;
+  fishP.z += tailFlex * (1.0 - uVerticalSwim);
 }
 fd += bend * bx * (-1.0);
 if (uBend2.x != 0.0) fd -= uBend2.x * max(0.0, fs - uBend2.y) * uLen;
@@ -9092,28 +9100,7 @@ float sx = 0.35 * uLen;
 fishP.z += 0.5 * uNeck.w * (bx * bx - sx * sx);
 fd -= uNeck.w * bx;
 objectNormal = normalize(vec3(objectNormal.x - fd * objectNormal.z, objectNormal.y, objectNormal.z));
-// 写真由来の翼・傘には、魚の尾とは異なる泳動を適用する。
-if (uMarineKind > 1.5 && uMarineKind < 2.5) {
-  float span = abs(position.z) / uLen;
-  float phase = 6.2831853 * (cyc - fs * 0.25);
-  float wing = pow(clamp(span * 1.8, 0.0, 1.0), 1.5);
-  fishP.y += uLen * wing * (0.16 + 0.10 * amp) * sin(phase);
-  float slope = sign(position.z) * wing * 0.8 * sin(phase);
-  objectNormal = normalize(vec3(objectNormal.x, objectNormal.y, objectNormal.z - slope * objectNormal.y));
-  float cephalic = smoothstep(0.22, 0.46, position.x / uLen);
-  fishP.z += sign(position.z) * cephalic * uLen * 0.018 * sin(uTime * 2.5);
-}
-if (uMarineKind > 2.5) {
-  float pulse = 0.5 + 0.5 * sin(6.2831853 * cyc);
-  float bell = smoothstep(-0.015 * uLen, 0.02 * uLen, position.y);
-  float radial = 1.0 - (0.07 + 0.10 * amp) * pulse * bell;
-  fishP.xz = position.xz * radial;
-  fishP.y = position.y * (1.0 + 0.18 * pulse * bell);
-  float arm = clamp(-position.y / uLen, 0.0, 1.0);
-  fishP.x += arm * uLen * 0.035 * sin(uTime * 2.3 - arm * 5.0);
-  fishP.z += arm * uLen * 0.035 * cos(uTime * 1.9 - arm * 4.0);
-  objectNormal = normalize(vec3(objectNormal.x / radial, objectNormal.y / (1.0 + 0.18 * pulse * bell), objectNormal.z / radial));
-}
+${MARINE_DEFORM}
 `;
 var FISH_LOOK = {
 	day: {
@@ -9229,7 +9216,7 @@ function swimMaterial(a, instanced = false) {
 		roughness: .4,
 		metalness: 0,
 		side: THREE.DoubleSide,
-		alphaTest: .5,
+		alphaTest: swim.kind === 3 ? .02 : .5,
 		transparent: swim.kind === 3,
 		opacity: swim.kind === 3 ? .72 : 1,
 		depthWrite: swim.kind !== 3
@@ -9237,7 +9224,7 @@ function swimMaterial(a, instanced = false) {
 	m.onBeforeCompile = (sh) => {
 		Object.assign(sh.uniforms, u, lookU);
 		sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + SWIM_HEAD).replace("#include <beginnormal_vertex>", SWIM_BODY).replace("#include <begin_vertex>", "vec3 transformed = fishP;");
-		sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + GILL_FRAG_HEAD + "\nuniform float uRough, uSpecK, uEnvK, uMouthIn, uAir;\nuniform vec3 uAirLook;").replace("#include <map_fragment>", "#include <map_fragment>\n" + PHOTO_FRAG + GILL_FRAG + FACE_FRAG).replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = uRough;\nif (vPart > 5.5 && vPart < 6.5) roughnessFactor = 0.07;\nif (vRim > 0.5 || (!gl_FrontFacing && (vPart < 0.5 || vPart > 7.5))) roughnessFactor = 0.9;").replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nif (vPart < 0.5) roughnessFactor = mix(1.0, roughnessFactor, smoothstep(0.1, 0.6, abs(dot(normal, normalize(vViewPosition)))));").replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nif (vPart < 0.5) { float graze = smoothstep(0.05, 0.45, abs(dot(normal, normalize(vViewPosition)))); reflectedLight.indirectSpecular *= graze; reflectedLight.directSpecular *= graze; }\nreflectedLight.directSpecular *= uSpecK; reflectedLight.indirectSpecular *= uEnvK;\nif (uAir > 0.0) {\n  float airEx = 1.0;\n  #ifdef TONE_MAPPING\n  airEx = toneMappingExposure;\n  #endif\n  vec3 airW = vec3(0.2126, 0.7152, 0.0722);\n  float airE = max(dot(reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, airW) / max(dot(material.diffuseColor, airW), 0.02), 1e-4) * airEx;\n  float airS = airE > uAirLook.x ? pow(uAirLook.x / airE, uAirLook.z) : airE < uAirLook.y ? min(pow(uAirLook.y / airE, uAirLook.z), 4.0) : 1.0;\n  airS = mix(1.0, airS, uAir);\n  reflectedLight.directDiffuse *= airS; reflectedLight.indirectDiffuse *= airS;\n}").replace("#include <opaque_fragment>", "if (uMouthOn > 0.5 && !gl_FrontFacing && vRim < 0.5 && (vPart < 0.5 || vPart > 7.5)) outgoingLight = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.03)) * vec3(0.36, 0.25, 0.23) * uMouthIn;\n#include <opaque_fragment>");
+		sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + GILL_FRAG_HEAD + "\nuniform float uRough, uSpecK, uEnvK, uMouthIn, uAir;\nuniform vec3 uAirLook;").replace("#include <map_fragment>", "#include <map_fragment>\n" + PHOTO_FRAG + GILL_FRAG + FACE_FRAG + MARINE_SURFACE).replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = uMarineKind > 2.5 ? 0.24 : uRough;\nif (vPart > 5.5 && vPart < 6.5) roughnessFactor = 0.07;\nif (vRim > 0.5 || (!gl_FrontFacing && (vPart < 0.5 || vPart > 7.5))) roughnessFactor = 0.9;").replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nif (vPart < 0.5) roughnessFactor = mix(1.0, roughnessFactor, smoothstep(0.1, 0.6, abs(dot(normal, normalize(vViewPosition)))));").replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nif (vPart < 0.5) { float graze = smoothstep(0.05, 0.45, abs(dot(normal, normalize(vViewPosition)))); reflectedLight.indirectSpecular *= graze; reflectedLight.directSpecular *= graze; }\nreflectedLight.directSpecular *= uSpecK; reflectedLight.indirectSpecular *= uEnvK;\nif (uAir > 0.0) {\n  float airEx = 1.0;\n  #ifdef TONE_MAPPING\n  airEx = toneMappingExposure;\n  #endif\n  vec3 airW = vec3(0.2126, 0.7152, 0.0722);\n  float airE = max(dot(reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, airW) / max(dot(material.diffuseColor, airW), 0.02), 1e-4) * airEx;\n  float airS = airE > uAirLook.x ? pow(uAirLook.x / airE, uAirLook.z) : airE < uAirLook.y ? min(pow(uAirLook.y / airE, uAirLook.z), 4.0) : 1.0;\n  airS = mix(1.0, airS, uAir);\n  reflectedLight.directDiffuse *= airS; reflectedLight.indirectDiffuse *= airS;\n}").replace("#include <opaque_fragment>", "if (uMouthOn > 0.5 && !gl_FrontFacing && vRim < 0.5 && (vPart < 0.5 || vPart > 7.5)) outgoingLight = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.03)) * vec3(0.36, 0.25, 0.23) * uMouthIn;\n#include <opaque_fragment>");
 	};
 	if (instanced) m.defines = { FISH_INSTANCED: "" };
 	m.customProgramCacheKey = () => instanced ? "photo-fish-instanced" : "photo-fish";
@@ -9260,7 +9247,7 @@ function lightSwimMaterial(map, u) {
 	m.onBeforeCompile = (sh) => {
 		Object.assign(sh.uniforms, lu);
 		sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + SWIM_HEAD).replace("#include <beginnormal_vertex>", SWIM_BODY).replace("#include <begin_vertex>", "vec3 transformed = fishP;");
-		sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + GILL_FRAG_HEAD + "\nuniform float uAmbL;").replace("#include <map_fragment>", "#include <map_fragment>\n" + PHOTO_FRAG + GILL_FRAG + FACE_FRAG).replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= uAmbL;");
+		sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + GILL_FRAG_HEAD + "\nuniform float uAmbL;").replace("#include <map_fragment>", "#include <map_fragment>\n" + PHOTO_FRAG + GILL_FRAG + FACE_FRAG + MARINE_SURFACE).replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= uAmbL;");
 	};
 	m.defines = { FISH_INSTANCED: "" };
 	m.customProgramCacheKey = () => "photo-fish-instanced-light";
@@ -9286,7 +9273,7 @@ function shadowMaterial(map, u, instanced = false) {
 	m.customProgramCacheKey = () => instanced ? "photo-fish-shadow-instanced" : "photo-fish-shadow";
 	return m;
 }
-var GILL_FRAG_HEAD = `
+var GILL_FRAG_HEAD = `${MARINE_SURFACE_HEAD}
 uniform vec4 uGillShape2, uEye;
 uniform vec2 uGillBox;
 uniform vec2 uGillEdge[${GILL_EDGE_N}];
@@ -14233,6 +14220,12 @@ var FishActor = class {
 			this.p.finFlag *= .25;
 			this.style.neckFlex = .25;
 			this.style.bodyBend = .6;
+		}
+		if (id === "humpback") {
+			this.p.finFlutter *= .12;
+			this.p.finFlag *= .12;
+			this.style.neckFlex = .18;
+			this.style.bodyBend = .35;
 		}
 		this.crafted = isCraftedFish(id);
 		this.floorY = -this.length * this.p.bodyHeight * .2;

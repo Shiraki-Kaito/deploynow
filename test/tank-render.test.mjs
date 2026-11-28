@@ -107,3 +107,34 @@ test('海藻は揺れても各葉の根元が砂から動かない', () => {
   }
   assert.ok(roots.size >= 5);
 });
+
+test('サンゴを18個置いても静止部分と影は各1メッシュで、法線と色を保つ', () => {
+  const scene = new THREE.Scene(),
+    tank = createTank(scene);
+  tank.set({
+    decorations: Array.from({ length: 18 }, (_, i) => ({
+      id: `coral-${i}`,
+      type: 'coral',
+      x: (i % 6) - 2.5,
+      z: -Math.floor(i / 6),
+      scale: 1,
+      rotation: i * 15,
+    })),
+  });
+  let solid = 0,
+    shadows = 0;
+  scene.traverse((part) => {
+    if (!part.isMesh) return;
+    if (part.material.map) shadows++;
+    else {
+      solid++;
+      const { position, normal, color } = part.geometry.attributes;
+      assert.equal(normal.count, position.count);
+      assert.equal(color.count, position.count);
+      assert.ok(part.geometry.groups.length === 0);
+      for (const value of normal.array) assert.ok(Number.isFinite(value));
+    }
+  });
+  assert.equal(solid, 18);
+  assert.equal(shadows, 18);
+});

@@ -1,5 +1,21 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { decorationsFor, TANK_FLOOR, DECOR_TYPES } from './tank-layout.js';
+
+/** 同じ材質の静止部品を、外見を変えず一度の描画にまとめる。 */
+function mergeStaticParts(group, material) {
+  const geometries = group.children.map((part) => {
+    part.updateMatrix();
+    const geometry = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone();
+    return geometry.applyMatrix4(part.matrix);
+  });
+  const merged = mergeGeometries(geometries);
+  for (const geometry of geometries) geometry.dispose();
+  if (!merged) throw new Error('水槽の飾りの形状をまとめられませんでした。');
+  for (const part of group.children) part.geometry.dispose();
+  group.clear();
+  group.add(new THREE.Mesh(merged, material));
+}
 
 function ornament(type) {
   const group = new THREE.Group();
@@ -98,6 +114,7 @@ function ornament(type) {
       blade.userData.baseAngle = blade.rotation.z;
     }
   }
+  if (type !== 'kelp') mergeStaticParts(group, material);
   // 接地部分に柔らかな影を置く。光源シャドウマップを増やさず、浮いて見えるのを防ぐ。
   const shadowSize = 32,
     pixels = new Uint8Array(shadowSize * shadowSize * 4);

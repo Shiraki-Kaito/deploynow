@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { growthAt, DAY_MS, HOME_STAY_MS } from '../public/js/life.js';
+import { growthAt, DAY_MS, HOME_STAY_MS, MAX_TRIP_MS } from '../public/js/life.js';
 import {
   createPet,
   advancePet,
@@ -69,4 +69,18 @@ test('古い保存データには旅と外見を保ってホームを追加す�
   assert.equal(pet.home.name, '沖縄の海');
   assert.equal(pet.phase, 'outbound');
   assert.deepEqual(pet.journey, journey);
+});
+test('旧版の長い旅は現在地と経路を保ち、新しい移動時間へ切り替わる', () => {
+  const pet = createPet('legacy-duration', 0);
+  setDestination(pet, { place: 'hawaii' }, 0);
+  pet.journey.durationMs = 6 * 3600000;
+  const now = 2 * 3600000;
+  const before = positionOnJourney(pet.journey, now);
+  const points = structuredClone(pet.journey.points);
+  assert.equal(advancePet(pet, now), true);
+  assert.equal(pet.journey.durationMs, MAX_TRIP_MS);
+  assert.ok(distanceKm(before, positionOnJourney(pet.journey, now)) < 0.0001);
+  assert.deepEqual(pet.journey.points, points);
+  advancePet(pet, pet.journey.startedAt + pet.journey.durationMs);
+  assert.equal(pet.phase, 'returning');
 });

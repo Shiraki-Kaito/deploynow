@@ -232,6 +232,16 @@ export function advancePet(pet, now) {
     changed = true;
     steps++;
   }
+  if (pet.phase !== 'home' && pet.journey.durationMs > MAX_TRIP_MS) {
+    // 旧版の数時間の旅を、現在の進捗・位置を保ったまま新しい時間へ移行する。
+    const progress = Math.max(
+      0,
+      Math.min(1, (now - pet.journey.startedAt) / pet.journey.durationMs),
+    );
+    pet.journey.durationMs = MAX_TRIP_MS;
+    pet.journey.startedAt = now - progress * MAX_TRIP_MS;
+    changed = true;
+  }
   return changed;
 }
 export function publicPet(pet, now) {

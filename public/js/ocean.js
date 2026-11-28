@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadActor, applyAppearance } from './actors.js';
+import { PetReaction, reactionProfile, headingTo } from './pet-reaction.js';
 const $ = (id) => document.getElementById(id);
 const MAX_FRAME_SECONDS = 0.05;
 export function createOcean(container, initialPet) {
@@ -35,6 +36,10 @@ export function createOcean(container, initialPet) {
   const rim = new THREE.DirectionalLight(0x43d5e6, 2);
   rim.position.set(3, 2, -4);
   scene.add(rim);
+  // 水の青さを残しつつ、暗い皮膚や腹面の細部を読める弱い正面光。
+  const fill = new THREE.DirectionalLight(0xe6f1f4, 0.85);
+  fill.position.set(1, 1.5, 5);
+  scene.add(fill);
 
   // 地形・植生は軽いプリミティブで構成し、魚のモデルを主役にする。
   const floorGeometry = new THREE.PlaneGeometry(55, 55, 65, 65);
@@ -164,15 +169,23 @@ export function createOcean(container, initialPet) {
   const petStage = new THREE.Group();
   petStage.add(holder);
   scene.add(petStage);
+  let browsing = false;
   let editing = false,
     active = true,
     approachSpeed = 0.9;
   let actor = null,
     loadToken = 0,
+    loadedSpecies = null,
     elapsed = 0,
-    mode = 'greeting',
-    modeUntil = 0,
+    mode = 'swimming',
     greetingUntil = 0;
+  const reaction = new PetReaction();
+  let profile = reactionProfile(pet.species);
+  let presentationYaw = profile.greetingYaw;
+  const xAxis = new THREE.Vector3(1, 0, 0);
+  const greetingRotation = new THREE.Quaternion();
+  const mouthWorld = new THREE.Vector3();
+  const mouthLocal = new THREE.Vector3();
   const greetingTarget = new THREE.Vector3();
   const travelTarget = new THREE.Vector3();
   const desiredRotation = new THREE.Quaternion();
@@ -184,23 +197,52 @@ export function createOcean(container, initialPet) {
     $('greeting').classList.remove('quiet');
     greetingUntil = elapsed + seconds;
   }
-  function greet() {
-    approachSpeed = 0.65 + Math.random() * 0.6;
-    mode = 'greeting';
-    modeUntil = elapsed + 6 + Math.random() * 2;
+  function beginReaction(kind) {
+    const variation = Math.random();
+    profile = reactionProfile(pet.species);
+    presentationYaw = profile.greetingYaw;
+    greetingRotation
+      .setFromAxisAngle(yAxis, presentationYaw)
+      .multiply(new THREE.Quaternion().setFromAxisAngle(xAxis, profile.greetingPitch));
+    approachSpeed = profile.speed * (0.88 + variation * 0.24);
+    reaction.start(kind, variation);
+    mode = reaction.phase;
     greetingTarget.set(
-      (Math.random() - 0.5) * 0.65,
-      0.02 + Math.random() * 0.12,
-      0.9 + Math.random() * 0.4,
+      (variation - 0.5) * 0.5,
+      pet.species === 'jellyfish' ? 0.42 : 0.08 + variation * 0.07,
+      0.85 - Math.max(0, pet.size - 1) * 0.65,
     );
-    $('activity').textContent = '会いにきています';
+    actor?.setMotion('swim');
+    $('activity').textContent = kind === 'feed' ? 'ごはんに気づきました' : 'こちらに気づきました';
     tell(
-      [
-        '気づいて、近寄ってきたみたい。',
-        'ゆっくり、こちらへ泳いできます。',
-        '今日は少し近くで、ごあいさつ。',
-      ][Math.floor(Math.random() * 3)],
+      kind === 'feed'
+        ? 'ごはんに気づいたみたい。'
+        : [
+            '気づいて、こちらを見たみたい。',
+            'ゆっくり、会いにきてくれます。',
+            '少し寄り道して、ごあいさつ。',
+          ][Math.floor(variation * 3)],
+      6,
     );
+  }
+  function greet() {
+    clearFood();
+    beginReaction('call');
+  }
+  // GLBの口の位置を使う。クラゲは傘の下の口腕へ餌を導く。
+  function mouthPosition(target) {
+    const uniforms = actor.mesh.uniforms;
+    const length = uniforms.uLen.value;
+    const snout = uniforms.uSnout.value;
+    const jawY = uniforms.uMouthShape.value.y;
+    mouthLocal.set(
+      pet.species === 'jellyfish' ? 0 : snout - length * 0.025,
+      pet.species === 'jellyfish' ? -length * 0.2 : jawY,
+      0,
+    );
+    const model = actor.mesh.root.children[0];
+    model.updateWorldMatrix(true, false);
+    return target.copy(mouthLocal).applyMatrix4(model.matrixWorld);
   }
   async function changeFish(id) {
     const token = ++loadToken;
@@ -222,6 +264,7 @@ export function createOcean(container, initialPet) {
         actor.dispose();
       }
       actor = next;
+      loadedSpecies = id;
       holder.add(actor.object);
       holder.scale.setScalar((1.65 / actor.length) * pet.size);
       holder.position.set(innerWidth < 650 ? -0.35 : -1.2, 0.1, -1.5);
@@ -229,12 +272,15 @@ export function createOcean(container, initialPet) {
       $('pet-name').textContent = pet.name;
       $('loading').classList.add('hidden');
       greet();
+      return true;
     } catch (error) {
+      if (token !== loadToken) return;
       console.error(error);
       $('loading').querySelector('span').textContent =
         '生きものを読み込めませんでした。もう一度つないでみてください。';
       $('retry').hidden = false;
       $('retry').onclick = () => changeFish(pet.species);
+      return false;
     }
   }
 
@@ -248,57 +294,128 @@ export function createOcean(container, initialPet) {
   function feed() {
     if (!actor) return;
     clearFood();
-    mode = 'feeding';
-    modeUntil = elapsed + 6;
-    greetingTarget.set((Math.random() - 0.5) * 1.2, 0.3, 0.7);
+    beginReaction('feed');
+    // 到着予定の頭の先に餌を置く。頭上に置いて素通りするのを防ぐ。
+    mouthPosition(mouthWorld);
+    const model = actor.mesh.root.children[0];
+    // LOD側の回転・全長補正も含めて、到着予定の口の位置を求める。
+    const foodTarget = mouthLocal
+      .clone()
+      .applyMatrix4(model.matrix)
+      .multiplyScalar(holder.scale.x)
+      .applyQuaternion(greetingRotation)
+      .add(greetingTarget);
     for (let i = 0; i < 8; i++) {
       const mesh = new THREE.Mesh(foodGeometry, foodMaterial);
+      mesh.scale.setScalar(profile.foodSize);
       mesh.position
-        .copy(greetingTarget)
+        .copy(foodTarget)
         .add(
           new THREE.Vector3(
-            (Math.random() - 0.5) * 0.22,
-            0.5 + Math.random() * 0.35,
-            (Math.random() - 0.5) * 0.2,
+            (Math.random() - 0.5) * 0.16,
+            0.09 + Math.random() * 0.12,
+            (Math.random() - 0.5) * 0.12,
           ),
         );
       scene.add(mesh);
-      food.push({ mesh, born: elapsed });
+      food.push({ mesh, born: elapsed, eaten: false });
     }
-    $('activity').textContent = 'ごはんを見つけました';
-    tell('ごはんに気づいたみたい。');
   }
   function updatePet(dt) {
     if (!actor) return;
-    if (mode !== 'swimming' && elapsed > modeUntil) {
-      mode = 'swimming';
+    if (browsing) {
       actor.setMotion('swim');
-      $('activity').textContent = 'のんびり遊泳中';
-      clearFood();
+      holder.position.lerp(new THREE.Vector3(0, 0.65, 1.05), 1 - Math.exp(-dt * 4));
+      desiredRotation.setFromAxisAngle(yAxis, pet.species === 'manta' ? -0.25 : -0.95);
+      if (pet.species === 'manta')
+        desiredRotation.multiply(new THREE.Quaternion().setFromAxisAngle(xAxis, 0.3));
+      holder.quaternion.slerp(desiredRotation, 1 - Math.exp(-dt * 3));
+      actor.update(dt);
+      return;
     }
-    let angle;
+    const previousMode = mode;
+    const facing = greetingRotation;
+    mode = reaction.update(
+      dt,
+      holder.position.distanceTo(greetingTarget),
+      holder.quaternion.angleTo(facing),
+    );
+    if (mode !== previousMode) {
+      if (mode === 'swimming') {
+        actor.setMotion('swim');
+        $('activity').textContent = 'のんびり遊泳中';
+        clearFood();
+      } else if (mode === 'approaching') {
+        $('activity').textContent =
+          reaction.kind === 'feed' ? 'ごはんへ近づいています' : '会いにきています';
+      } else if (mode === 'greeting') {
+        actor.setMotion(pet.species === 'jellyfish' ? 'hover' : 'swim');
+        $('activity').textContent = 'そばでごあいさつ';
+        tell(
+          pet.species === 'jellyfish'
+            ? 'ふわり、そばに来てくれました。'
+            : 'そばで、こちらを見ています。',
+          4,
+        );
+      } else if (mode === 'eating') {
+        actor.setMotion(profile.feedMotion);
+        $('activity').textContent = 'ごはんを食べています';
+        tell(
+          pet.species === 'jellyfish'
+            ? '小さなごはんを、ふわりと包んでいます。'
+            : '近くで、もぐもぐ。',
+          4,
+        );
+      }
+    }
+    let angle = presentationYaw;
     if (mode === 'swimming') {
-      const swimWidth = innerWidth < 650 ? 0.4 : 1.2;
+      const swimWidth = innerWidth < 650 ? 0.4 : 1.1;
       travelTarget.set(
         Math.sin(elapsed * 0.19) * swimWidth,
-        0.05 + Math.sin(elapsed * 0.7) * 0.1,
+        (pet.species === 'jellyfish' ? 0.38 : 0.05) + Math.sin(elapsed * 0.7) * 0.07,
         Math.cos(elapsed * 0.19) * 0.5 - 0.4,
       );
-      angle = Math.atan2(travelTarget.x - holder.position.x, travelTarget.z - holder.position.z);
+      angle = headingTo(
+        travelTarget.x - holder.position.x,
+        travelTarget.z - holder.position.z,
+        holder.rotation.y,
+      );
     } else {
       travelTarget.copy(greetingTarget);
-      angle = -0.75 + Math.sin(elapsed * 0.5) * 0.16;
+      const distance = holder.position.distanceTo(travelTarget);
+      if (mode === 'approaching' && distance > 0.65)
+        angle = headingTo(
+          travelTarget.x - holder.position.x,
+          travelTarget.z - holder.position.z,
+          presentationYaw,
+        );
+      if (mode === 'greeting') travelTarget.y += Math.sin(reaction.seconds * 1.7) * 0.025;
     }
-    holder.position.lerp(
-      travelTarget,
-      1 - Math.exp(-dt * (mode === 'swimming' ? 0.65 : approachSpeed)),
-    );
     desiredRotation.setFromAxisAngle(yAxis, angle);
-    holder.quaternion.slerp(desiredRotation, 1 - Math.exp(-dt * 1.5));
+    if (mode !== 'swimming' && holder.position.distanceTo(greetingTarget) < 0.65)
+      desiredRotation.copy(greetingRotation);
+    holder.quaternion.slerp(desiredRotation, 1 - Math.exp(-dt * profile.turnSpeed));
+    if (mode !== 'noticing') {
+      // 向きを変えてから進む。曲がり切る前の横滑りを減らす。
+      const alignment = Math.max(0.12, Math.cos(holder.quaternion.angleTo(desiredRotation)));
+      const speed = mode === 'swimming' ? 0.55 : approachSpeed;
+      holder.position.lerp(travelTarget, 1 - Math.exp(-dt * speed * alignment));
+    }
     actor.update(dt);
+    if (mode === 'greeting') actor.mesh.lookAtViewer(0.45);
+    mouthPosition(mouthWorld);
     for (const item of food) {
-      item.mesh.position.y -= dt * 0.085;
-      item.mesh.scale.setScalar(Math.max(0, 1 - Math.max(0, elapsed - item.born - 3) / 2));
+      if (item.eaten) continue;
+      if (mode === 'eating') {
+        item.mesh.position.lerp(mouthWorld, 1 - Math.exp(-dt * 2.4));
+        const distance = item.mesh.position.distanceTo(mouthWorld);
+        item.mesh.scale.setScalar(profile.foodSize * Math.min(1, distance / 0.09));
+        if (distance < 0.018) {
+          scene.remove(item.mesh);
+          item.eaten = true;
+        }
+      } else item.mesh.position.y -= dt * 0.012;
     }
   }
   const timer = new THREE.Timer();
@@ -440,10 +557,11 @@ export function createOcean(container, initialPet) {
     const changed = pet.species !== value.species;
     pet = value;
     $('pet-name').textContent = pet.name;
-    if (changed || !actor) await changeFish(pet.species);
+    if (changed || !actor || loadedSpecies !== pet.species) return changeFish(pet.species);
     else {
       applyAppearance(actor, pet);
       holder.scale.setScalar((1.65 / actor.length) * pet.size);
+      return true;
     }
   }
   function photo(location) {
@@ -464,6 +582,13 @@ export function createOcean(container, initialPet) {
   changeFish(pet.species);
   return {
     setPet,
+    setBrowsing(value) {
+      browsing = value;
+      controls.enabled = !value;
+      clearFood();
+      resetView();
+      if (!value && actor) greet();
+    },
     setNeighbors,
     setEnvironment,
     photo,

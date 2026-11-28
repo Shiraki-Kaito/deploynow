@@ -23,7 +23,9 @@ if (uMarineKind > 2.5) {
   float radius = length(vModel.xz) / uLen;
   float bell = smoothstep(-0.015, 0.005, vModel.y / uLen);
   float rim = smoothstep(0.35, 0.49, radius);
-  diffuseColor.a *= mix(0.88, mix(0.55, 0.95, rim), bell);
+  // 元画像の傘の外側に残る暗い背景を透明化する。
+  float photoLight = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  diffuseColor.a *= smoothstep(0.018, 0.09, photoLight) * mix(0.88, mix(0.55, 0.95, rim), bell);
 }
 `;
 

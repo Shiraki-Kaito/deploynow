@@ -71,6 +71,7 @@ export async function handle(context) {
           );
         if (action === 'pet') {
           Object.assign(pet, validateAppearance(input));
+          pet.onboardingComplete = true;
           pet.revision++;
         } else setDestination(pet, input, now);
       }

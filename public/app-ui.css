@@ -500,3 +500,234 @@ body[data-screen='history'] header button {
 .globe-tools label {
   white-space: nowrap;
 }
+/* 実モデルを海の中で選ぶ、初回・編集共通のカルーセル。 */
+body[data-choosing='true'] > header,
+body[data-choosing='true'] > .main-nav,
+body[data-choosing='true'] > .controls,
+body[data-choosing='true'] > .sea-note,
+body[data-choosing='true'] > .nearby-pill,
+body[data-choosing='true'] > footer,
+body[data-choosing='true'] > .greeting {
+  visibility: hidden;
+}
+#species-picker {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  outline: none;
+}
+#species-picker[hidden] {
+  display: none;
+}
+.picker-heading {
+  position: absolute;
+  top: 25px;
+  left: 36px;
+}
+.picker-heading h1 {
+  font-size: clamp(22px, 2.6vw, 34px);
+  font-weight: 500;
+  margin: 10px 0;
+  letter-spacing: 0.07em;
+}
+.picker-heading > p:last-child {
+  font-size: 12px;
+  color: #c5e4e5;
+}
+#picker-cancel {
+  position: absolute;
+  right: 28px;
+  top: 28px;
+  pointer-events: auto;
+}
+#picker-swipe {
+  position: absolute;
+  inset: 105px 10% 235px;
+  pointer-events: auto;
+  touch-action: pan-y;
+  cursor: grab;
+}
+#picker-swipe:active {
+  cursor: grabbing;
+}
+.picker-arrow {
+  position: absolute;
+  top: 38%;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid #b6e6e85c;
+  background: #083d526b;
+  font-size: 32px;
+  pointer-events: auto;
+}
+.picker-arrow.previous {
+  left: 18%;
+}
+.picker-arrow.next {
+  right: 18%;
+}
+.picker-card {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(600px, calc(100% - 36px));
+  padding: 17px 22px;
+  border-radius: 22px;
+  border: 1px solid #9fd6d43b;
+  background: linear-gradient(140deg, #0c4157ed, #082e43ed);
+  backdrop-filter: blur(14px);
+  pointer-events: auto;
+}
+.picker-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.picker-title-row h2 {
+  font-size: 25px;
+  font-weight: 500;
+  margin: 4px 0 8px;
+}
+#picker-en {
+  color: #a6cdd1;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+#picker-count {
+  color: #a6cdd1;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.picker-tag {
+  display: inline-block;
+  color: #caf2e7;
+  font-size: 11px;
+  background: #8ecdc51c;
+  border: 1px solid #99d7d329;
+  padding: 3px 9px;
+  border-radius: 12px;
+}
+#picker-look {
+  margin: 7px 0;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.picker-swim {
+  display: flex;
+  gap: 10px;
+  margin: 5px 0 10px;
+  font-size: 11px;
+  color: #badbdc;
+  line-height: 1.65;
+}
+.picker-swim > span:first-child {
+  white-space: nowrap;
+  color: #84bdbf;
+}
+#species-strip {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  padding: 3px 0 8px;
+}
+#species-strip button {
+  flex: 0 0 auto;
+  border: 1px solid #8dbdc333;
+  border-radius: 15px;
+  padding: 5px 12px;
+  background: transparent;
+  color: #a3c8cf;
+  font-size: 11px;
+}
+#species-strip button[aria-pressed='true'] {
+  color: #143b47;
+  background: #bce8dc;
+  border-color: #bce8dc;
+}
+#picker-status {
+  font-size: 11px;
+  margin: 0;
+  color: #b9dddd;
+}
+#picker-status:empty {
+  display: none;
+}
+#choose-species {
+  margin-top: 6px;
+  padding: 11px 18px;
+  font-size: 13px;
+}
+@media (max-width: 650px) {
+  .picker-heading {
+    top: 24px;
+    left: 22px;
+  }
+  .picker-heading .eyebrow {
+    font-size: 9px;
+  }
+  .picker-heading h1 {
+    font-size: 24px;
+  }
+  #picker-cancel {
+    top: 8px;
+    right: 12px;
+    font-size: 10px;
+  }
+  .picker-card {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    padding: 16px;
+  }
+  .picker-arrow.previous {
+    left: 12px;
+  }
+  .picker-arrow.next {
+    right: 12px;
+  }
+  .picker-arrow {
+    top: 32%;
+    width: 40px;
+    height: 40px;
+  }
+  #picker-swipe {
+    inset: 120px 50px 275px;
+  }
+  .picker-swim {
+    display: block;
+  }
+  .picker-swim > span:first-child {
+    display: block;
+    font-size: 10px;
+    margin-bottom: 3px;
+  }
+}
+@media (max-height: 600px) and (min-width: 651px) {
+  .picker-heading {
+    top: 18px;
+  }
+  .picker-heading h1 {
+    margin: 6px 0;
+    font-size: 26px;
+  }
+  .picker-heading > p:last-child {
+    margin: 5px 0;
+  }
+  .picker-card {
+    padding: 12px 20px;
+    bottom: 12px;
+  }
+  .picker-title-row h2 {
+    font-size: 21px;
+  }
+  .picker-arrow {
+    top: 31%;
+  }
+  #picker-swipe {
+    inset: 90px 15% 230px;
+  }
+}

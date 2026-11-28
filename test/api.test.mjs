@@ -42,6 +42,8 @@ test('匿名所有権、共有、永続化、入力拒否を2利用者で確認'
   assert.equal((await stranger.call('me')).status, 401);
   const first = await a.call('session', 'POST', {});
   assert.equal(first.status, 200);
+  assert.equal(first.data.pet.onboardingComplete, false);
+  assert.equal((await a.call('me')).data.pet.onboardingComplete, false);
   const aId = first.data.pet.id;
   const second = await b.call('session', 'POST', {});
   assert.notEqual(second.data.pet.id, aId);
@@ -54,6 +56,8 @@ test('匿名所有権、共有、永続化、入力拒否を2利用者で確認'
     revision: 0,
   });
   assert.equal(edited.status, 200);
+  assert.equal(edited.data.pet.onboardingComplete, true);
+  assert.equal((await a.call('me')).data.pet.onboardingComplete, true);
   assert.equal(
     (await b.call('me')).data.neighbors.find((item) => item.id === aId).name,
     'テストのサメ',

@@ -1,4 +1,5 @@
 import { createOcean } from './ocean.js';
+import { createSpeciesPicker } from './species-picker.js';
 import { createGlobe } from './globe.js';
 import { SPECIES } from './actors.js';
 import { SEA_PLACES, positionOnJourney, seaDescription } from './world.js';
@@ -10,7 +11,9 @@ let state = null,
   selectedPoint = null,
   editing = false,
   polling = false,
-  screen = 'pet';
+  screen = 'pet',
+  choosing = false,
+  pickerPet = null;
 const POLL_MS = 20000;
 async function request(action, method = 'GET', data) {
   const response = await fetch('/api/' + action, {
@@ -114,6 +117,7 @@ async function connect() {
   $('retry').hidden = true;
   try {
     await accept(await request('session', 'POST', {}));
+    if (!state.pet.onboardingComplete) openPicker(state.pet);
   } catch (error) {
     $('loading').querySelector('span').textContent = error.message;
     $('retry').hidden = false;
@@ -153,27 +157,68 @@ function describeSpecies() {
     item?.description || 'もとの魚の質感を残しながら、色や模様を重ねられます。';
   $('size-value').textContent = Number($('size').value).toFixed(2) + ' ×';
 }
+function setChoosing(value) {
+  choosing = value;
+  document.body.dataset.choosing = String(value);
+  for (const element of document.querySelectorAll(
+    'header,.main-nav,.controls,.sea-note,.nearby-pill,footer',
+  ))
+    element.inert = value;
+  ocean.setBrowsing(value);
+}
+const picker = createSpeciesPicker(SPECIES, {
+  async preview(id) {
+    const success = await ocean.setPet({ ...pickerPet, species: id });
+    if (success === false) throw new Error('model unavailable');
+  },
+  choose(id) {
+    picker.close();
+    setChoosing(false);
+    openEditor({ ...pickerPet, species: id });
+  },
+  cancel() {
+    picker.close();
+    setChoosing(false);
+    editing = false;
+    ocean.setPet(state.pet);
+    $('profile').focus();
+  },
+});
+function openPicker(value) {
+  if (!state) return;
+  pickerPet = { ...value };
+  editing = true;
+  setChoosing(true);
+  ocean.setEditing(false);
+  if ($('preferences').open) $('preferences').close();
+  picker.open(value.species, !state.pet.onboardingComplete);
+}
+$('browse-species').onclick = () => openPicker(draft());
 function preview() {
   describeSpecies();
   ocean?.setPet(draft());
 }
-function openEditor() {
+function openEditor(value = state?.pet) {
   if (!state) return;
   showScreen('pet');
   editing = true;
   ocean.setEditing(true);
-  fillForm(state.pet);
+  fillForm(value);
   $('save-error').textContent = '';
   $('preferences').showModal();
 }
-$('settings').onclick = openEditor;
-$('profile').onclick = openEditor;
+$('settings').onclick = () => openEditor();
+$('profile').onclick = () => openEditor();
 $('pet-form').addEventListener('input', preview);
 $('close-preferences').onclick = () => $('preferences').close();
 $('preferences').addEventListener('close', () => {
+  if (choosing) return;
   editing = false;
   ocean.setEditing(false);
-  if (state) ocean.setPet(state.pet);
+  if (state) {
+    ocean.setPet(state.pet);
+    if (!state.pet.onboardingComplete) openPicker(state.pet);
+  }
 });
 $('natural').onclick = () => {
   fillForm({
@@ -270,7 +315,7 @@ $('close-photo').onclick = () => $('photo-dialog').close();
 $('nearby').onclick = () => $('neighbors-dialog').showModal();
 $('close-neighbors').onclick = () => $('neighbors-dialog').close();
 setInterval(async () => {
-  if (!state || polling || editing || document.hidden) return;
+  if (!state || polling || editing || choosing || document.hidden) return;
   polling = true;
   try {
     await accept(await request('me'));

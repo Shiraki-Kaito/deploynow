@@ -76,6 +76,26 @@
       <span id="connection-status">ドラッグで見回す · スクロールで近づく</span
       ><button id="reset">視点を戻す</button>
     </footer>
+    <section id="species-picker" aria-label="うちの子を選ぶ" aria-roledescription="カルーセル" tabindex="-1" hidden>
+      <div class="picker-heading">
+        <p class="eyebrow">UMINOCO / MEET YOUR COMPANION</p>
+        <h1>どの子と、海へ行こう。</h1>
+        <p>横にスワイプして、あなたの一匹を見つけて。</p>
+      </div>
+      <button id="picker-cancel" class="text-button">うちの子に戻る</button>
+      <div id="picker-swipe" aria-label="魚を左右にスワイプ"></div>
+      <button id="picker-prev" class="picker-arrow previous" aria-label="前の生きもの">‹</button>
+      <button id="picker-next" class="picker-arrow next" aria-label="次の生きもの">›</button>
+      <div class="picker-card">
+        <div class="picker-title-row"><div><small id="picker-en"></small><h2 id="picker-name"></h2></div><span id="picker-count"></span></div>
+        <span id="picker-tag" class="picker-tag"></span>
+        <p id="picker-look"></p>
+        <p class="picker-swim"><span>この海での泳ぎ</span><span id="picker-swim"></span></p>
+        <div id="species-strip" aria-label="生きもの一覧"></div>
+        <p id="picker-status" role="status"></p>
+        <button id="choose-species" class="save">この子にする → 名前・色を決める</button>
+      </div>
+    </section>
     <section id="world-panel" class="screen-panel" aria-label="球体の世界の海" hidden>
       <div class="screen-heading">
         <p class="eyebrow">ONE OCEAN, ENDLESS JOURNEY</p>
@@ -128,6 +148,7 @@
         <p class="note">変更は海の中ですぐにプレビューできます。</p>
         <label>名前<input id="name-input" maxlength="20" required value="しおまる" /></label
         ><label>生きもの<select id="species"></select></label>
+        <button id="browse-species" type="button" class="text-button">魚を見ながら選ぶ →</button>
         <p id="species-description" class="note"></p>
         <label
           >大きさ <output id="size-value">1.0</output

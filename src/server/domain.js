@@ -147,6 +147,7 @@ export function createPet(id, now) {
     id,
     ...DEFAULT_APPEARANCE,
     revision: 0,
+    onboardingComplete: false,
     createdAt: now,
     history: [],
     itineraryIndex: 0,
@@ -214,6 +215,7 @@ export function ownPet(pet, now) {
   return {
     ...publicPet(pet, now),
     revision: pet.revision,
+    onboardingComplete: pet.onboardingComplete !== false,
     journey: pet.journey,
     history: pet.history,
     current: currentAt(positionOnJourney(pet.journey, now)),

@@ -542,6 +542,18 @@ export function createOcean(container, initialPet) {
       actor.update(dt);
       return;
     }
+    if (editing && editingPanelId === 'preferences') {
+      // 外見の調整中は体の側面を保ち、色や模様を背面に隠さない。
+      holder.rotation.set(
+        pet.species === 'manta' ? 0.26 : 0,
+        pet.species === 'manta' ? -0.3 : -1.15,
+        0,
+        'YXZ',
+      );
+      actor.setMotion('swim');
+      actor.update(dt);
+      return;
+    }
     if (relocation) {
       // 模様替えや成長プレビューで重なった時だけ、姿を薄くして安全な場所へ切り替える。
       // 通常の遊泳では座標の押し出し・瞬間的な上下補正を行わない。
@@ -723,6 +735,19 @@ export function createOcean(container, initialPet) {
   });
   function focusPet() {
     if (!actor || !navigation) return;
+    if (editing && editingPanelId === 'preferences') {
+      const safe = navigation.nearest({ x: 0, y: 0.25, z: 0 });
+      if (safe) holder.position.set(safe.x, safe.y, safe.z);
+      follower?.reset();
+      relocation = null;
+      fadeActor(1);
+      clearFood();
+      tapUntil = 0;
+      tapRipple.material.opacity = 0;
+      reaction.transition('swimming');
+      mode = 'swimming';
+      $('greeting').classList.add('quiet');
+    }
     clearViewInertia();
     followPet = true;
     document.body.classList.add('following-pet');
@@ -746,6 +771,7 @@ export function createOcean(container, initialPet) {
     controls.update();
   }
   function resize() {
+    const restoreFollow = followPet;
     pickerLayout = null;
     visibleViewWidth = innerWidth;
     visibleViewHeight = innerHeight;
@@ -773,6 +799,7 @@ export function createOcean(container, initialPet) {
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
     configureNavigation();
+    if (restoreFollow) focusPet();
   }
   addEventListener('resize', resize);
   resize();
@@ -960,9 +987,11 @@ export function createOcean(container, initialPet) {
       tank.highlight(id);
     },
     setAdultPreview(value) {
+      const restoreFollow = followPet;
       adultPreview = value;
       if (actor) holder.scale.setScalar((2.15 / actor.length) * visualSize());
       configureNavigation();
+      if (restoreFollow) focusPet();
     },
     focusPet,
     previewReaction(kind) {

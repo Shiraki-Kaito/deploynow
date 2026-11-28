@@ -275,6 +275,14 @@ body[data-screen='history'] header button {
 #preferences h2 {
   font-size: 22px;
 }
+#preferences .dialog-head {
+  position: sticky;
+  top: -24px;
+  margin: -24px -24px 0;
+  padding: 18px 24px;
+  background: #073547;
+  z-index: 2;
+}
 #preferences label {
   margin: 17px 0;
 }

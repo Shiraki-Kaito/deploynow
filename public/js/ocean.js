@@ -3,7 +3,7 @@ import { tankViewPose } from './tank-view.js';
 import { createAquariumLighting } from './aquarium-lighting.js';
 import { createTank } from './tank.js';
 import { decorationsFor, TANK_FLOOR } from './tank-layout.js';
-import { TankNavigation, bodyEnvelope } from './tank-navigation.js';
+import { TankNavigation, bodyEnvelope, obstacleKey } from './tank-navigation.js';
 import { TankRouteFollower } from './tank-route-follower.js';
 import { previewBounds, swimmingBounds, followingDistance } from './framing.js';
 import * as THREE from 'three';
@@ -448,7 +448,7 @@ export function createOcean(container, initialPet) {
       Math.round(scale * 1000),
       innerWidth,
       innerHeight,
-      items,
+      obstacleKey(items),
     ]);
     if (key === navigationKey) return;
     const previousTankView = tankView;

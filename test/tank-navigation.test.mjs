@@ -6,6 +6,7 @@ import {
   bodyEnvelope,
   advanceAlongRoute,
   distance3,
+  obstacleKey,
 } from '../public/js/tank-navigation.js';
 import { presetDecorations } from '../public/js/tank-layout.js';
 const ids = readdirSync(new URL('../public/fish/', import.meta.url))
@@ -42,6 +43,19 @@ function envelope(id, size) {
   return bodyEnvelope(bounds, (2.15 / swim.length) * size, id.startsWith('manta') ? 0.26 : 0.12);
 }
 const center = { id: 'center', type: 'coral', x: 0, z: 0, scale: 1.8, rotation: 0 };
+test('飾りの回転と識別子変更は航路を保ち、回避範囲の変更は再計算する', () => {
+  const original = [center];
+  const rotated = [{ ...center, id: 'renamed', rotation: 125 }];
+  assert.equal(obstacleKey(original), obstacleKey(rotated));
+  const body = { radius: 0.5, halfHeight: 0.2 };
+  assert.deepEqual(
+    new TankNavigation(original, body).nodes,
+    new TankNavigation(rotated, body).nodes,
+  );
+  for (const change of [{ x: 1 }, { z: -1 }, { scale: 0.8 }, { type: 'rock' }])
+    assert.notEqual(obstacleKey(original), obstacleKey([{ ...center, ...change }]));
+  assert.notEqual(obstacleKey(original), obstacleKey([]));
+});
 for (const id of ids)
   for (const size of [0.55, 1.6])
     test(`${id} ${size}: 成長と最大サイズでも急浮上せず、体全体の余白を保って到達`, () => {

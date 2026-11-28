@@ -16,6 +16,9 @@ export const MAX_VERTICAL_SPEED = 0.3;
 const MAX_ORNAMENT_HEIGHT =
   Math.max(...Object.values(DECOR_TYPES).map((shape) => shape.height)) * 1.8;
 export const distance3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+/** 円柱の回避範囲だけを識別する。表示用のIDと回転は航路を変えない。 */
+export const obstacleKey = (items) =>
+  JSON.stringify(items.map(({ type, x, z, scale }) => [type, x, z, scale]));
 const mix = (a, b, t) => ({
   x: a.x + (b.x - a.x) * t,
   y: a.y + (b.y - a.y) * t,

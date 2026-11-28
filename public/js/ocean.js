@@ -235,6 +235,7 @@ export function createOcean(container, initialPet) {
   let adultPreview = false;
   const visualSize = () => pet.size * (adultPreview ? 1 : pet.growth?.scale || 1);
   let editing = false,
+    editingPanelId = 'tank-dialog',
     active = true,
     approachSpeed = 0.9;
   let actorDimensions = null;
@@ -749,7 +750,7 @@ export function createOcean(container, initialPet) {
     visibleViewWidth = innerWidth;
     visibleViewHeight = innerHeight;
     if (editing) {
-      const panel = $('tank-dialog').getBoundingClientRect(),
+      const panel = $(editingPanelId).getBoundingClientRect(),
         previewGap = 16;
       if (innerWidth < 650) visibleViewHeight = Math.max(1, panel.top - previewGap);
       else visibleViewWidth = Math.max(1, panel.left - previewGap);
@@ -971,8 +972,10 @@ export function createOcean(container, initialPet) {
     photo,
     tell,
     resetView,
-    setEditing(value) {
+    setEditing(value, panelId = 'tank-dialog') {
       editing = value;
+      editingPanelId = panelId;
+      document.body.classList.toggle('ocean-editing', value);
       if (!value && followPet) resetView();
       resize();
     },

@@ -1,4 +1,5 @@
 import { createHomeUI, homeEnvironment } from './home-ui.js';
+import { createStateRefresher } from './state-refresh.js';
 import { createOcean } from './ocean.js';
 import { createSpeciesPicker } from './species-picker.js';
 import { createGlobe } from './globe.js';
@@ -11,7 +12,6 @@ let state = null,
   globePromise = null,
   selectedPoint = null,
   editing = false,
-  polling = false,
   screen = 'pet',
   choosing = false,
   observing = false,
@@ -211,18 +211,26 @@ function openPicker(value) {
   picker.open(value.species, !state.pet.onboardingComplete);
 }
 $('browse-species').onclick = () => openPicker(draft());
-function preview() {
+async function preview(event) {
   describeSpecies();
-  ocean?.setPet({ ...state.pet, ...draft() });
+  try {
+    const loaded = await ocean?.setPet({ ...state.pet, ...draft() });
+    const sizeChanged = !event || ['species', 'size'].includes(event.target.id);
+    if (loaded !== false && sizeChanged && editing && !choosing && $('preferences').open)
+      ocean.focusPet();
+  } catch (error) {
+    $('save-error').textContent = error.message;
+  }
 }
 function openEditor(value = state?.pet) {
   if (!state) return;
   showScreen('pet');
   editing = true;
-  ocean.setEditing(true);
   fillForm(value);
   $('save-error').textContent = '';
   $('preferences').showModal();
+  ocean.setEditing(true, 'preferences');
+  ocean.focusPet();
 }
 $('settings').onclick = () => openEditor();
 $('profile').onclick = () => openEditor();
@@ -374,16 +382,17 @@ addEventListener('keydown', (event) => {
 $('close-photo').onclick = () => $('photo-dialog').close();
 $('nearby').onclick = () => $('neighbors-dialog').showModal();
 $('close-neighbors').onclick = () => $('neighbors-dialog').close();
-setInterval(async () => {
-  if (!state || polling || editing || choosing || $('tank-dialog').open || document.hidden) return;
-  polling = true;
-  try {
-    await accept(await request('me'));
-  } catch (error) {
+const refreshState = createStateRefresher({
+  canRefresh: () => !!state && !editing && !choosing && !$('tank-dialog').open && !document.hidden,
+  getState: () => state,
+  read: () => request('me'),
+  accept,
+  onError: (error) => {
     $('connection-status').textContent = error.message;
-  } finally {
-    polling = false;
-  }
-}, POLL_MS);
+  },
+});
+setInterval(refreshState, POLL_MS);
+document.addEventListener('visibilitychange', refreshState);
+for (const id of ['tank-dialog', 'preferences']) $(id).addEventListener('close', refreshState);
 setInterval(updateJourney, 1000);
 connect();

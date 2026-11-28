@@ -1325,10 +1325,11 @@ body[data-choosing='true'] > #away-card {
 .tank-editing .view-actions {
   visibility: hidden;
 }
-.tank-editing > :is(header, .main-nav, .sea-note, .nearby-pill, footer) {
+.ocean-editing
+  > :is(header, .main-nav, .sea-note, .nearby-pill, footer, .home-panel, .controls, #away-card) {
   visibility: hidden;
 }
-.tank-editing .greeting {
+.ocean-editing .greeting {
   left: 0;
   top: calc(var(--tank-preview-height) - 36px);
   width: var(--tank-preview-width);

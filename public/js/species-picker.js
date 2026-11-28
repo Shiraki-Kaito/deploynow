@@ -29,7 +29,17 @@ export function createSpeciesPicker(species, { preview, choose, cancel }) {
     document.getElementById('picker-swim').textContent = guide.swim;
     document.getElementById('picker-count').textContent = `${index + 1} / ${species.length}`;
     buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
-    buttons[index].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    // 一覧だけを横に動かし、説明カード全体の縦スクロールを動かさない。
+    const chosenBounds = buttons[index].getBoundingClientRect();
+    const stripBounds = strip.getBoundingClientRect();
+    strip.scrollTo({
+      left:
+        strip.scrollLeft +
+        chosenBounds.left -
+        stripBounds.left -
+        (strip.clientWidth - chosenBounds.width) / 2,
+      behavior: 'smooth',
+    });
     selectButton.disabled = true;
     document.getElementById('picker-status').textContent = '海に呼んでいます…';
     try {

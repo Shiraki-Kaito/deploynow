@@ -196,9 +196,8 @@ const picker = createSpeciesPicker(SPECIES, {
   cancel() {
     picker.close();
     setChoosing(false);
-    editing = false;
-    ocean.setPet(state.pet);
-    $('profile').focus();
+    openEditor(pickerPet);
+    preview();
   },
 });
 function openPicker(value) {
@@ -222,11 +221,16 @@ async function preview(event) {
     $('save-error').textContent = error.message;
   }
 }
+let savedAppearance = null;
+let savingAppearance = false;
 function openEditor(value = state?.pet) {
   if (!state) return;
   showScreen('pet');
   editing = true;
+  fillForm(state.pet);
+  savedAppearance = JSON.stringify(draft());
   fillForm(value);
+  $('save').textContent = state.pet.onboardingComplete ? '保存して閉じる' : 'この子にする';
   $('save-error').textContent = '';
   $('preferences').showModal();
   ocean.setEditing(true, 'preferences');
@@ -235,7 +239,25 @@ function openEditor(value = state?.pet) {
 $('settings').onclick = () => openEditor();
 $('profile').onclick = () => openEditor();
 $('pet-form').addEventListener('input', preview);
-$('close-preferences').onclick = () => $('preferences').close();
+function requestAppearanceClose() {
+  if (savingAppearance) return;
+  if (JSON.stringify(draft()) !== savedAppearance) $('pet-close-dialog').showModal();
+  else $('preferences').close();
+}
+$('close-preferences').onclick = requestAppearanceClose;
+$('preferences').addEventListener('cancel', (event) => {
+  event.preventDefault();
+  requestAppearanceClose();
+});
+$('pet-close-continue').onclick = () => $('pet-close-dialog').close();
+$('pet-close-discard').onclick = () => {
+  $('pet-close-dialog').close();
+  $('preferences').close();
+};
+$('pet-close-save').onclick = () => {
+  $('pet-close-dialog').close();
+  $('pet-form').requestSubmit();
+};
 $('preferences').addEventListener('close', () => {
   if (choosing) return;
   editing = false;
@@ -259,6 +281,12 @@ $('natural').onclick = () => {
 };
 $('pet-form').addEventListener('submit', async (event) => {
   event.preventDefault();
+  if (savingAppearance) return;
+  savingAppearance = true;
+  $('pet-form').inert = true;
+  $('pet-form').setAttribute('aria-busy', 'true');
+  const saveLabel = $('save').textContent;
+  $('save').textContent = '保存しています…';
   $('save').disabled = true;
   $('save-error').textContent = '';
   try {
@@ -270,6 +298,11 @@ $('pet-form').addEventListener('submit', async (event) => {
   } catch (error) {
     $('save-error').textContent = error.message;
   } finally {
+    savingAppearance = false;
+    if ($('preferences').open) editing = true;
+    $('pet-form').inert = false;
+    $('pet-form').setAttribute('aria-busy', 'false');
+    $('save').textContent = saveLabel;
     $('save').disabled = false;
   }
 });
@@ -383,7 +416,13 @@ $('close-photo').onclick = () => $('photo-dialog').close();
 $('nearby').onclick = () => $('neighbors-dialog').showModal();
 $('close-neighbors').onclick = () => $('neighbors-dialog').close();
 const refreshState = createStateRefresher({
-  canRefresh: () => !!state && !editing && !choosing && !$('tank-dialog').open && !document.hidden,
+  canRefresh: () =>
+    !!state &&
+    !editing &&
+    !savingAppearance &&
+    !choosing &&
+    !$('tank-dialog').open &&
+    !document.hidden,
   getState: () => state,
   read: () => request('me'),
   accept,

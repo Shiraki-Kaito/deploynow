@@ -1416,24 +1416,25 @@ body[data-choosing='true'] > #away-card {
   text-shadow: 0 1px 4px #073e53;
   margin: 8px 4px 0;
 }
-#tank-close-dialog {
+.unsaved-dialog {
   width: min(390px, calc(100vw - 32px));
   padding: 24px;
 }
-#tank-close-dialog h2 {
+.unsaved-dialog h2 {
   font-size: 20px;
 }
-#tank-close-dialog p {
+.unsaved-dialog p {
   color: #c9e3e3;
   font-size: 14px;
   line-height: 1.8;
 }
-#tank-close-dialog button {
+.unsaved-dialog button {
   width: 100%;
   margin-top: 10px;
   padding: 12px;
 }
-#tank-close-continue {
+#tank-close-continue,
+#pet-close-continue {
   border: 1px solid #91c8c7;
   border-radius: 12px;
   background: #176778;

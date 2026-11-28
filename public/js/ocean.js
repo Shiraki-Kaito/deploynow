@@ -1,0 +1,480 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { loadActor, applyAppearance } from './actors.js';
+const $ = (id) => document.getElementById(id);
+const MAX_FRAME_SECONDS = 0.05;
+export function createOcean(container, initialPet) {
+  let pet = initialPet;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
+  renderer.setClearColor(0x167e98);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  container.append(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x167e98);
+  scene.fog = new THREE.FogExp2(0x16839c, 0.075);
+  const camera = new THREE.PerspectiveCamera(43, 1, 0.05, 65);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.enablePan = false;
+  controls.minDistance = 2.6;
+  controls.maxDistance = 8;
+  controls.minPolarAngle = Math.PI * 0.34;
+  controls.maxPolarAngle = Math.PI * 0.55;
+  function resetView() {
+    camera.position.set(0, 0.5, 5.1);
+    controls.target.set(0, -0.05, 0);
+    controls.update();
+  }
+  resetView();
+  scene.add(new THREE.HemisphereLight(0xc3f6ff, 0x20535e, 2.3));
+  const sun = new THREE.DirectionalLight(0xffe1b5, 3.5);
+  sun.position.set(-3, 7, 4);
+  scene.add(sun);
+  const rim = new THREE.DirectionalLight(0x43d5e6, 2);
+  rim.position.set(3, 2, -4);
+  scene.add(rim);
+
+  // 地形・植生は軽いプリミティブで構成し、魚のモデルを主役にする。
+  const floorGeometry = new THREE.PlaneGeometry(55, 55, 65, 65);
+  floorGeometry.rotateX(-Math.PI / 2);
+  const vertices = floorGeometry.attributes.position;
+  for (let i = 0; i < vertices.count; i++) {
+    const x = vertices.getX(i),
+      z = vertices.getZ(i);
+    vertices.setY(i, -1.75 + Math.sin(x * 0.7 + z * 0.3) * 0.12 + Math.sin(z * 0.65) * 0.17);
+  }
+  floorGeometry.computeVertexNormals();
+  const causticUniform = { value: 0 };
+  const floorMaterial = new THREE.MeshStandardMaterial({ color: 0x719e91, roughness: 1 });
+  floorMaterial.onBeforeCompile = (shader) => {
+    shader.uniforms.oceanTime = causticUniform;
+    shader.vertexShader =
+      'varying vec3 seaPosition;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nseaPosition=position;',
+      );
+    shader.fragmentShader =
+      'uniform float oceanTime; varying vec3 seaPosition;\n' +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+    float a=sin(seaPosition.x*3.8+sin(seaPosition.z*2.2+oceanTime*.34));
+    float b=sin(seaPosition.z*4.3+sin(seaPosition.x*2.5-oceanTime*.28));
+    float lightBand=pow(max(0.0,1.0-abs(a+b)*.7),15.0);
+    diffuseColor.rgb*=0.82+0.38*lightBand;
+  `,
+      );
+  };
+  scene.add(new THREE.Mesh(floorGeometry, floorMaterial));
+  const rockMaterial = new THREE.MeshStandardMaterial({
+    color: 0x386f78,
+    roughness: 0.95,
+    flatShading: true,
+  });
+  const rockGeometry = new THREE.IcosahedronGeometry(1, 1);
+  function rock(x, z, size) {
+    const mesh = new THREE.Mesh(rockGeometry, rockMaterial);
+    mesh.position.set(x, -1.7, z);
+    mesh.scale.set(size, size * 0.72, size * 0.85);
+    mesh.rotation.set(0.2, Math.random() * 6, 0.15);
+    scene.add(mesh);
+  }
+  for (const [x, z, size] of [
+    [-3, -0.5, 1.4],
+    [3.7, -1, 1.6],
+    [-5, -4, 2.2],
+    [5, -7, 2.5],
+    [-2, -9, 1.3],
+    [2, -12, 2],
+    [6, 2, 2],
+    [-5, 3, 1.7],
+    [-1.9, 1.4, 0.7],
+    [1.8, 0.8, 0.65],
+  ])
+    rock(x, z, size);
+  const weeds = [];
+  const weedMaterials = [0x377e74, 0x3a9a87, 0x589c83].map(
+    (color) => new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 0.9 }),
+  );
+  for (let i = 0; i < 55; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const x = side * (2.8 + Math.random() * 8),
+      z = -Math.random() * 18 + 2;
+    const group = new THREE.Group();
+    group.position.set(x, -1.65, z);
+    const height = 0.6 + Math.random() * 2.6;
+    const stalk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.03, height, 5),
+      weedMaterials[i % 3],
+    );
+    stalk.position.y = height / 2;
+    group.add(stalk);
+    for (let j = 1; j < 6; j++) {
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 4), weedMaterials[i % 3]);
+      leaf.scale.set(0.11, height * 0.14, 0.022);
+      leaf.position.set(j % 2 ? 0.1 : -0.1, (height * j) / 6, 0);
+      leaf.rotation.z = j % 2 ? -0.6 : 0.6;
+      group.add(leaf);
+    }
+    group.rotation.y = Math.random() * Math.PI;
+    scene.add(group);
+    weeds.push({ group, phase: Math.random() * 6 });
+  }
+  // 透明な光の柱と水中の粒子で、ゲームらしい奥行きを作る。
+  const rayMaterial = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    vertexShader:
+      'varying vec2 rayUv; void main(){rayUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader:
+      'varying vec2 rayUv; void main(){float a=pow(sin(rayUv.x*3.14159),3.0)*sin(rayUv.y*3.14159)*0.055;gl_FragColor=vec4(0.64,0.93,0.87,a);}',
+  });
+  for (let i = 0; i < 7; i++) {
+    const ray = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 12), rayMaterial);
+    ray.position.set(-5 + i * 1.8, 3, -4 - i * 0.7);
+    ray.rotation.z = -0.25;
+    scene.add(ray);
+  }
+  const particlePositions = new Float32Array(260 * 3);
+  for (let i = 0; i < particlePositions.length; i += 3) {
+    particlePositions[i] = (Math.random() - 0.5) * 22;
+    particlePositions[i + 1] = Math.random() * 9 - 1.5;
+    particlePositions[i + 2] = -Math.random() * 24 + 4;
+  }
+  const particleGeometry = new THREE.BufferGeometry();
+  particleGeometry.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+  const particles = new THREE.Points(
+    particleGeometry,
+    new THREE.PointsMaterial({
+      color: 0xb0dce2,
+      size: 0.018,
+      transparent: true,
+      opacity: 0.35,
+      depthWrite: false,
+    }),
+  );
+  scene.add(particles);
+
+  const holder = new THREE.Group();
+  const petStage = new THREE.Group();
+  petStage.add(holder);
+  scene.add(petStage);
+  let editing = false,
+    active = true,
+    approachSpeed = 0.9;
+  let actor = null,
+    loadToken = 0,
+    elapsed = 0,
+    mode = 'greeting',
+    modeUntil = 0,
+    greetingUntil = 0;
+  const greetingTarget = new THREE.Vector3();
+  const travelTarget = new THREE.Vector3();
+  const desiredRotation = new THREE.Quaternion();
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  const nearbyActors = new Map();
+  let environment = null;
+  function tell(text, seconds = 5) {
+    $('greeting').textContent = text;
+    $('greeting').classList.remove('quiet');
+    greetingUntil = elapsed + seconds;
+  }
+  function greet() {
+    approachSpeed = 0.65 + Math.random() * 0.6;
+    mode = 'greeting';
+    modeUntil = elapsed + 6 + Math.random() * 2;
+    greetingTarget.set(
+      (Math.random() - 0.5) * 0.65,
+      0.02 + Math.random() * 0.12,
+      0.9 + Math.random() * 0.4,
+    );
+    $('activity').textContent = '会いにきています';
+    tell(
+      [
+        '気づいて、近寄ってきたみたい。',
+        'ゆっくり、こちらへ泳いできます。',
+        '今日は少し近くで、ごあいさつ。',
+      ][Math.floor(Math.random() * 3)],
+    );
+  }
+  async function changeFish(id) {
+    const token = ++loadToken;
+    $('retry').hidden = true;
+    $('loading').classList.remove('hidden');
+    $('loading').querySelector('span').textContent = '海につながっています';
+    try {
+      const next = await loadActor(id);
+      if (token !== loadToken) {
+        next.dispose();
+        return;
+      }
+      applyAppearance(next, pet);
+      next.setMotion('swim');
+      next.setDetail('high');
+      clearFood();
+      if (actor) {
+        holder.remove(actor.object);
+        actor.dispose();
+      }
+      actor = next;
+      holder.add(actor.object);
+      holder.scale.setScalar((1.65 / actor.length) * pet.size);
+      holder.position.set(innerWidth < 650 ? -0.35 : -1.2, 0.1, -1.5);
+      holder.rotation.y = 0.6;
+      $('pet-name').textContent = pet.name;
+      $('loading').classList.add('hidden');
+      greet();
+    } catch (error) {
+      console.error(error);
+      $('loading').querySelector('span').textContent =
+        '生きものを読み込めませんでした。もう一度つないでみてください。';
+      $('retry').hidden = false;
+      $('retry').onclick = () => changeFish(pet.species);
+    }
+  }
+
+  const foodGeometry = new THREE.SphereGeometry(0.025, 6, 5);
+  const foodMaterial = new THREE.MeshStandardMaterial({ color: 0xeac78d, roughness: 1 });
+  let food = [];
+  function clearFood() {
+    for (const item of food) scene.remove(item.mesh);
+    food = [];
+  }
+  function feed() {
+    if (!actor) return;
+    clearFood();
+    mode = 'feeding';
+    modeUntil = elapsed + 6;
+    greetingTarget.set((Math.random() - 0.5) * 1.2, 0.3, 0.7);
+    for (let i = 0; i < 8; i++) {
+      const mesh = new THREE.Mesh(foodGeometry, foodMaterial);
+      mesh.position
+        .copy(greetingTarget)
+        .add(
+          new THREE.Vector3(
+            (Math.random() - 0.5) * 0.22,
+            0.5 + Math.random() * 0.35,
+            (Math.random() - 0.5) * 0.2,
+          ),
+        );
+      scene.add(mesh);
+      food.push({ mesh, born: elapsed });
+    }
+    $('activity').textContent = 'ごはんを見つけました';
+    tell('ごはんに気づいたみたい。');
+  }
+  function updatePet(dt) {
+    if (!actor) return;
+    if (mode !== 'swimming' && elapsed > modeUntil) {
+      mode = 'swimming';
+      actor.setMotion('swim');
+      $('activity').textContent = 'のんびり遊泳中';
+      clearFood();
+    }
+    let angle;
+    if (mode === 'swimming') {
+      const swimWidth = innerWidth < 650 ? 0.4 : 1.2;
+      travelTarget.set(
+        Math.sin(elapsed * 0.19) * swimWidth,
+        0.05 + Math.sin(elapsed * 0.7) * 0.1,
+        Math.cos(elapsed * 0.19) * 0.5 - 0.4,
+      );
+      angle = Math.atan2(travelTarget.x - holder.position.x, travelTarget.z - holder.position.z);
+    } else {
+      travelTarget.copy(greetingTarget);
+      angle = -0.75 + Math.sin(elapsed * 0.5) * 0.16;
+    }
+    holder.position.lerp(
+      travelTarget,
+      1 - Math.exp(-dt * (mode === 'swimming' ? 0.65 : approachSpeed)),
+    );
+    desiredRotation.setFromAxisAngle(yAxis, angle);
+    holder.quaternion.slerp(desiredRotation, 1 - Math.exp(-dt * 1.5));
+    actor.update(dt);
+    for (const item of food) {
+      item.mesh.position.y -= dt * 0.085;
+      item.mesh.scale.setScalar(Math.max(0, 1 - Math.max(0, elapsed - item.born - 3) / 2));
+    }
+  }
+  const timer = new THREE.Timer();
+  renderer.setAnimationLoop((timestamp) => {
+    timer.update(timestamp);
+    if (!active) return;
+    const dt = Math.min(MAX_FRAME_SECONDS, timer.getDelta());
+    elapsed += dt;
+    updatePet(dt);
+    causticUniform.value = elapsed;
+    for (const [id, neighbor] of nearbyActors) {
+      neighbor.actor.update(dt);
+      neighbor.group.position.x = neighbor.baseX + Math.sin(elapsed * 0.12 + neighbor.phase) * 0.7;
+      neighbor.group.position.y = 0.15 + Math.sin(elapsed * 0.4 + neighbor.phase) * 0.2;
+    }
+    const flow = environment?.current;
+    particles.position.x = Math.sin(elapsed * 0.1) * (flow?.east || 0.2) * 0.5;
+    particles.position.y = Math.sin(elapsed * 0.08) * (flow?.north || 0) * 0.3;
+    for (const weed of weeds)
+      weed.group.rotation.z =
+        Math.sin(elapsed * 0.65 + weed.phase) *
+        (0.085 + (environment?.current?.strength || 0) * 0.07);
+    particles.rotation.y = Math.sin(elapsed * 0.025) * 0.03;
+    if (elapsed > greetingUntil) $('greeting').classList.add('quiet');
+    controls.update();
+    renderer.render(scene, camera);
+  });
+  function resize() {
+    if (editing && innerWidth < 650) {
+      camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.22, innerWidth, innerHeight);
+    } else {
+      camera.clearViewOffset();
+    }
+    camera.aspect = innerWidth / innerHeight;
+    camera.fov = innerWidth < 650 ? 52 : 43;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  }
+  addEventListener('resize', resize);
+  resize();
+  $('call').onclick = () => {
+    if (actor) {
+      actor.setMotion('swim');
+      clearFood();
+      greet();
+    }
+  };
+  $('feed').onclick = feed;
+  $('reset').onclick = resetView;
+  let pointerStart = null;
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    pointerStart = { x: e.clientX, y: e.clientY };
+  });
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (
+      !actor ||
+      !pointerStart ||
+      Math.hypot(e.clientX - pointerStart.x, e.clientY - pointerStart.y) > 8
+    )
+      return;
+    const pointer = new THREE.Vector2(
+        (e.clientX / innerWidth) * 2 - 1,
+        1 - (e.clientY / innerHeight) * 2,
+      ),
+      ray = new THREE.Raycaster();
+    ray.setFromCamera(pointer, camera);
+    if (ray.intersectObject(holder, true).length) greet();
+  });
+
+  let neighborsGeneration = 0;
+  async function setNeighbors(neighbors) {
+    const generation = ++neighborsGeneration;
+    const ids = new Set(neighbors.map((item) => item.id));
+    for (const [id, item] of nearbyActors)
+      if (!ids.has(id)) {
+        scene.remove(item.group);
+        item.actor.dispose();
+        nearbyActors.delete(id);
+      }
+    for (const [index, other] of neighbors.slice(0, 4).entries()) {
+      const previous = nearbyActors.get(other.id);
+      if (previous && previous.species === other.species) {
+        applyAppearance(previous.actor, other);
+        previous.group.scale.setScalar((0.85 / previous.actor.length) * other.size);
+        continue;
+      }
+      if (previous) {
+        scene.remove(previous.group);
+        previous.actor.dispose();
+        nearbyActors.delete(other.id);
+      }
+      try {
+        const next = await loadActor(other.species);
+        if (generation !== neighborsGeneration) {
+          next.dispose();
+          return;
+        }
+        applyAppearance(next, other);
+        next.setMotion('swim');
+        next.setDetail('low');
+        const group = new THREE.Group();
+        group.add(next.object);
+        group.scale.setScalar((0.85 / next.length) * other.size);
+        const baseX = (index % 2 ? 1 : -1) * (1.4 + index * 0.45);
+        group.position.set(baseX, 0.1, -2 - index * 0.6);
+        group.rotation.y = index % 2 ? -1 : 1;
+        scene.add(group);
+        nearbyActors.set(other.id, {
+          actor: next,
+          group,
+          baseX,
+          phase: index * 2,
+          species: other.species,
+        });
+      } catch (error) {
+        console.warn('近くの生きものを表示できませんでした。', error.message);
+      }
+    }
+  }
+  function setEnvironment(value) {
+    environment = value;
+    const palettes = {
+      reef: [0x167e98, 0x719e91],
+      blue: [0x125776, 0x416f7a],
+      kelp: [0x236f79, 0x48756c],
+      cold: [0x22516b, 0x627880],
+      polar: [0x3b788e, 0xa1b7b5],
+    };
+    const palette = palettes[value.sea.biome] || palettes.blue;
+    scene.background.setHex(palette[0]);
+    scene.fog.color.setHex(palette[0]);
+    floorMaterial.color.setHex(palette[1]);
+    for (const weed of weeds) {
+      weed.group.visible = value.sea.biome !== 'polar';
+      weed.group.scale.y = value.sea.biome === 'kelp' ? 1.5 : 0.75;
+    }
+  }
+  async function setPet(value) {
+    const changed = pet.species !== value.species;
+    pet = value;
+    $('pet-name').textContent = pet.name;
+    if (changed || !actor) await changeFish(pet.species);
+    else {
+      applyAppearance(actor, pet);
+      holder.scale.setScalar((1.65 / actor.length) * pet.size);
+    }
+  }
+  function photo(location) {
+    renderer.render(scene, camera);
+    const canvas = document.createElement('canvas');
+    canvas.width = renderer.domElement.width;
+    canvas.height = renderer.domElement.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(renderer.domElement, 0, 0);
+    const fontSize = Math.max(20, canvas.width * 0.025);
+    ctx.font = fontSize + 'px sans-serif';
+    ctx.fillStyle = '#ecfffa';
+    ctx.shadowColor = '#07394e';
+    ctx.shadowBlur = 8;
+    ctx.fillText(pet.name + '  ·  ' + location, fontSize, fontSize * 2);
+    return canvas.toDataURL('image/png');
+  }
+  changeFish(pet.species);
+  return {
+    setPet,
+    setNeighbors,
+    setEnvironment,
+    photo,
+    tell,
+    resetView,
+    setEditing(value) {
+      editing = value;
+      resize();
+    },
+    setActive(value) {
+      active = value;
+    },
+  };
+}

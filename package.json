@@ -1,0 +1,31 @@
+{
+  "name": "ocean-companion",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "predev": "node scripts/vendor.mjs",
+    "dev": "astro dev --host 127.0.0.1 --port 8003",
+    "prebuild": "node scripts/vendor.mjs",
+    "build": "astro build",
+    "start": "node dist/server/entry.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check": "node scripts/check.mjs",
+    "format": "prettier --write \"public/js/*.js\" \"src/server/*.js\" \"src/pages/api/*.js\" \"scripts/*.mjs\" \"test/*.mjs\" \"public/*.css\" astro.config.mjs package.json",
+    "format:check": "prettier --check \"public/js/*.js\" \"src/server/*.js\" \"src/pages/api/*.js\" \"scripts/*.mjs\" \"test/*.mjs\" \"public/*.css\" astro.config.mjs package.json"
+  },
+  "dependencies": {
+    "@astrojs/node": "11.1.14",
+    "astro": "7.4.13",
+    "pg": "8.23.1",
+    "three": "0.187.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.1"
+  }
+}

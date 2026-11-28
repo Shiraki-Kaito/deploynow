@@ -1,0 +1,284 @@
+import { createOcean } from './ocean.js';
+import { createGlobe } from './globe.js';
+import { SPECIES } from './actors.js';
+import { SEA_PLACES, positionOnJourney, seaDescription } from './world.js';
+const $ = (id) => document.getElementById(id);
+let state = null,
+  ocean = null,
+  globe = null,
+  globePromise = null,
+  selectedPoint = null,
+  editing = false,
+  polling = false,
+  screen = 'pet';
+const POLL_MS = 20000;
+async function request(action, method = 'GET', data) {
+  const response = await fetch('/api/' + action, {
+    method,
+    headers: method === 'GET' ? {} : { 'Content-Type': 'application/json' },
+    body: data === undefined ? undefined : JSON.stringify(data),
+  });
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error('海からの応答を読めませんでした。');
+  }
+  if (!response.ok) throw new Error(result.error || '海につながりませんでした。');
+  return result;
+}
+function textElement(tag, text, className) {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+function speciesName(id) {
+  return SPECIES.find((item) => item.id === id)?.ja || '海の仲間';
+}
+function updateHistory() {
+  $('history-list').replaceChildren();
+  for (const event of state.pet.history) {
+    const card = document.createElement('article');
+    card.className = 'memory-card';
+    card.append(
+      textElement(
+        'span',
+        event.type === 'encounter' ? '出会い' : event.type === 'birth' ? 'はじまり' : '旅',
+        'memory-type',
+      ),
+      textElement('p', event.text),
+      textElement(
+        'time',
+        new Date(event.at).toLocaleString('ja-JP', {
+          month: 'long',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      ),
+    );
+    $('history-list').append(card);
+  }
+  $('neighbors-list').replaceChildren();
+  for (const pet of state.neighbors) {
+    const card = document.createElement('article');
+    card.className = 'neighbor-card';
+    card.append(
+      textElement('strong', pet.name),
+      textElement('span', speciesName(pet.species) + ' · 約' + pet.distanceKm + 'km先'),
+    );
+    $('neighbors-list').append(card);
+  }
+  if (!state.neighbors.length)
+    $('neighbors-list').append(
+      textElement('p', 'いまは静かな海。誰かの旅と重なると、ここで出会えます。'),
+    );
+  $('nearby').textContent = state.neighbors.length
+    ? `同じ海に ${state.neighbors.length} 匹の仲間`
+    : 'いまは、静かな海';
+}
+async function accept(result) {
+  state = result;
+  state.receivedAt = Date.now();
+  if (!ocean) ocean = createOcean($('ocean'), state.pet);
+  else if (!editing) await ocean.setPet(state.pet);
+  ocean.setEnvironment(state.pet);
+  ocean.setNeighbors(state.neighbors);
+  globe?.update(state.pet, state.serverTime);
+  updateHistory();
+  updateJourney();
+  $('connection-status').textContent =
+    state.storage === 'file' ? 'このパソコンの海 · ドラッグで見回す' : '旅は画面を閉じても続きます';
+}
+function updateJourney() {
+  if (!state) return;
+  const now = state.serverTime + Date.now() - state.receivedAt,
+    journey = state.pet.journey,
+    position = positionOnJourney(journey, now),
+    sea = seaDescription(position);
+  $('location-name').textContent = sea.name;
+  $('sea-title').textContent = sea.name;
+  $('current-name').textContent = state.pet.current.name + 'にゆられて';
+  $('destination-name').textContent = journey.destination + 'へ';
+  const remaining = Math.max(0, journey.startedAt + journey.durationMs - now);
+  $('journey-time').textContent = remaining
+    ? `あと約 ${Math.ceil(remaining / 60000)} 分の旅`
+    : '次の旅へ向かっています';
+  $('journey-progress').value = Math.min(
+    1,
+    Math.max(0, (now - journey.startedAt) / journey.durationMs),
+  );
+}
+async function connect() {
+  $('retry').hidden = true;
+  try {
+    await accept(await request('session', 'POST', {}));
+  } catch (error) {
+    $('loading').querySelector('span').textContent = error.message;
+    $('retry').hidden = false;
+  }
+}
+$('retry').onclick = connect;
+for (const item of SPECIES) $('species').add(new Option(item.ja, item.id));
+for (const place of SEA_PLACES) $('destination').add(new Option(place.name, place.id));
+$('destination').value = 'hawaii';
+function fillForm(pet) {
+  $('name-input').value = pet.name;
+  $('species').value = pet.species;
+  $('size').value = pet.size;
+  $('body-color').value = pet.color;
+  $('tint').value = pet.tint;
+  $('pattern').value = pet.pattern;
+  $('pattern-color').value = pet.patternColor;
+  $('pattern-strength').value = pet.patternStrength;
+  describeSpecies();
+}
+function draft() {
+  return {
+    revision: state.pet.revision,
+    name: $('name-input').value.trim() || 'しおまる',
+    species: $('species').value,
+    size: Number($('size').value),
+    color: $('body-color').value,
+    tint: Number($('tint').value),
+    pattern: $('pattern').value,
+    patternColor: $('pattern-color').value,
+    patternStrength: Number($('pattern-strength').value),
+  };
+}
+function describeSpecies() {
+  const item = SPECIES.find((item) => item.id === $('species').value);
+  $('species-description').textContent =
+    item?.description || 'もとの魚の質感を残しながら、色や模様を重ねられます。';
+  $('size-value').textContent = Number($('size').value).toFixed(2) + ' ×';
+}
+function preview() {
+  describeSpecies();
+  ocean?.setPet(draft());
+}
+function openEditor() {
+  if (!state) return;
+  showScreen('pet');
+  editing = true;
+  ocean.setEditing(true);
+  fillForm(state.pet);
+  $('save-error').textContent = '';
+  $('preferences').showModal();
+}
+$('settings').onclick = openEditor;
+$('profile').onclick = openEditor;
+$('pet-form').addEventListener('input', preview);
+$('close-preferences').onclick = () => $('preferences').close();
+$('preferences').addEventListener('close', () => {
+  editing = false;
+  ocean.setEditing(false);
+  if (state) ocean.setPet(state.pet);
+});
+$('natural').onclick = () => {
+  fillForm({
+    ...draft(),
+    size: 1,
+    color: '#ffffff',
+    tint: 0,
+    pattern: 'natural',
+    patternColor: '#89d5cf',
+    patternStrength: 0.4,
+  });
+  preview();
+};
+$('pet-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  $('save').disabled = true;
+  $('save-error').textContent = '';
+  try {
+    const result = await request('pet', 'PATCH', draft());
+    editing = false;
+    await accept(result);
+    $('preferences').close();
+    ocean.tell('うちの子の姿を覚えました。');
+  } catch (error) {
+    $('save-error').textContent = error.message;
+  } finally {
+    $('save').disabled = false;
+  }
+});
+async function showScreen(value) {
+  screen = value;
+  ocean?.setActive(value === 'pet');
+  for (const element of document.querySelectorAll('header,.controls,.sea-note,.nearby-pill,footer'))
+    element.inert = value !== 'pet';
+  document.body.dataset.screen = value;
+  $('world-panel').hidden = value !== 'world';
+  $('history-panel').hidden = value !== 'history';
+  for (const id of ['pet', 'world', 'history']) {
+    if (id === value) $('nav-' + id).setAttribute('aria-current', 'page');
+    else $('nav-' + id).removeAttribute('aria-current');
+  }
+  if (value === 'world') {
+    try {
+      if (!globePromise)
+        globePromise = createGlobe($('globe'), (selection) => {
+          selectedPoint = selection;
+          $('selected-point').hidden = false;
+          $('selected-point').textContent = '選んだ場所：' + selection.label;
+          $('travel-error').textContent = '';
+        });
+      globe = await globePromise;
+      globe.update(state.pet, state.serverTime + Date.now() - state.receivedAt);
+      globe.show(screen === 'world');
+    } catch (error) {
+      $('travel-error').textContent = error.message;
+      globePromise = null;
+    }
+  } else globe?.show(false);
+}
+for (const id of ['pet', 'world', 'history'])
+  $('nav-' + id).onclick = () => {
+    if (state) showScreen(id);
+  };
+$('destination').onchange = () => {
+  selectedPoint = null;
+  $('selected-point').hidden = true;
+  $('travel-error').textContent = '';
+};
+$('depart').onclick = async () => {
+  $('depart').disabled = true;
+  $('travel-error').textContent = '';
+  try {
+    const choice = selectedPoint || { place: $('destination').value };
+    await accept(await request('destination', 'POST', { revision: state.pet.revision, ...choice }));
+    selectedPoint = null;
+    $('selected-point').hidden = true;
+    $('travel-error').textContent = '新しい旅がはじまりました。';
+  } catch (error) {
+    $('travel-error').textContent = error.message;
+  } finally {
+    $('depart').disabled = false;
+  }
+};
+$('show-currents').onchange = () => globe?.setCurrents($('show-currents').checked);
+$('globe-focus').onclick = () => globe?.focus();
+$('photo').onclick = () => {
+  if (!state || !ocean) return;
+  const url = ocean.photo($('sea-title').textContent);
+  $('photo-preview').src = url;
+  $('download-photo').href = url;
+  $('photo-dialog').showModal();
+};
+$('close-photo').onclick = () => $('photo-dialog').close();
+$('nearby').onclick = () => $('neighbors-dialog').showModal();
+$('close-neighbors').onclick = () => $('neighbors-dialog').close();
+setInterval(async () => {
+  if (!state || polling || editing || document.hidden) return;
+  polling = true;
+  try {
+    await accept(await request('me'));
+  } catch (error) {
+    $('connection-status').textContent = error.message;
+  } finally {
+    polling = false;
+  }
+}, POLL_MS);
+setInterval(updateJourney, 1000);
+connect();

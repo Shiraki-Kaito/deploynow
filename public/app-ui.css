@@ -1,0 +1,502 @@
+/* 海の余白を残し、操作を半透明の小さな面に集める。 */
+[hidden] {
+  display: none !important;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.eyebrow span {
+  margin-left: 12px;
+  opacity: 0.6;
+  font-size: 11px;
+}
+.location > span:first-child {
+  margin: 0;
+  opacity: 1;
+}
+.main-nav {
+  position: fixed;
+  z-index: 12;
+  top: 38px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  padding: 5px;
+  border: 1px solid #a5dcda33;
+  border-radius: 30px;
+  background: #062c3d99;
+  backdrop-filter: blur(18px);
+  white-space: nowrap;
+}
+.main-nav button {
+  border: 0;
+  background: none;
+  padding: 12px 22px;
+  border-radius: 24px;
+  font-size: 13px;
+  color: #b5d5db;
+}
+.main-nav button[aria-current] {
+  background: #b9e9dd;
+  color: #173e49;
+}
+.nearby-pill {
+  position: fixed;
+  right: 44px;
+  bottom: 110px;
+  padding: 12px 18px;
+  border: 1px solid #a2d4da40;
+  border-radius: 25px;
+  background: #07384766;
+  font-size: 12px;
+  backdrop-filter: blur(12px);
+}
+.screen-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  background: radial-gradient(ellipse at 35% 45%, #155b70, #073346 52%, #041f31);
+  overflow: auto;
+}
+.screen-heading {
+  position: absolute;
+  left: 6%;
+  top: 118px;
+  pointer-events: none;
+  z-index: 2;
+}
+.screen-heading h1,
+.history-content h1 {
+  font-size: 38px;
+  letter-spacing: 0.1em;
+  font-weight: 400;
+  margin: 8px 0 15px;
+}
+.screen-heading > p:last-child,
+.intro {
+  color: #a6c9ce;
+  font-size: 14px;
+}
+.screen-heading .eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+}
+#globe {
+  position: absolute;
+  left: 0;
+  top: 80px;
+  bottom: 60px;
+  width: 72%;
+  min-height: 380px;
+}
+#globe canvas {
+  display: block;
+  touch-action: none;
+}
+.journey-card {
+  position: absolute;
+  right: 5%;
+  top: 50%;
+  transform: translateY(-40%);
+  width: 285px;
+  padding: 24px;
+  border: 1px solid #b0d9d833;
+  border-radius: 24px;
+  background: linear-gradient(130deg, #30627066, #143a4d99);
+  box-shadow: 0 25px 70px #00162444;
+  backdrop-filter: blur(20px);
+}
+.journey-card small {
+  color: #9dc8ce;
+  font-size: 12px;
+}
+.journey-card h2 {
+  font-size: 22px;
+  margin-top: 10px;
+}
+.journey-card > p {
+  font-size: 13px;
+  color: #a8cad0;
+}
+.journey-card label {
+  font-size: 12px;
+}
+.journey-card progress {
+  width: 100%;
+  height: 4px;
+  accent-color: #bee7d8;
+  border: 0;
+  border-radius: 10px;
+  background: #062e40;
+}
+.journey-card select {
+  font-size: 14px;
+  padding: 10px;
+}
+.journey-card .note {
+  font-size: 11px;
+  line-height: 1.8;
+}
+.globe-tools {
+  position: absolute;
+  bottom: 92px;
+  left: 8%;
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  font-size: 12px;
+}
+.globe-tools button,
+.text-button {
+  background: none;
+  border: 1px solid #a3d8d544;
+  border-radius: 22px;
+  padding: 10px 16px;
+  color: #c7e2e1;
+}
+.globe-tools label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+}
+.globe-caption {
+  position: absolute;
+  left: 8%;
+  bottom: 20px;
+  color: #8eb2bb;
+  font-size: 10px;
+  line-height: 2;
+  max-width: 620px;
+}
+.globe-caption span {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin: 0 4px 0 15px;
+}
+.globe-caption span:first-child {
+  margin-left: 0;
+}
+.warm-dot {
+  background: #f5a79b;
+}
+.cold-dot {
+  background: #70cce7;
+}
+.pet-dot {
+  background: #ffdc96;
+}
+body[data-screen='world'] header,
+body[data-screen='history'] header {
+  opacity: 0;
+  pointer-events: none;
+}
+body[data-screen='world'] header button,
+body[data-screen='history'] header button {
+  pointer-events: none;
+}
+.history-content {
+  max-width: 760px;
+  margin: 130px auto 70px;
+  padding: 0 24px;
+}
+.history-content .eyebrow {
+  font-size: 11px;
+}
+.memory-card {
+  position: relative;
+  border-left: 1px solid #a3d8d544;
+  margin-left: 8px;
+  padding: 10px 0 24px 30px;
+}
+.memory-card:before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 15px;
+  width: 7px;
+  height: 7px;
+  background: #a9d7d2;
+  border-radius: 50%;
+}
+.memory-type {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: #a4cccf;
+}
+.memory-card p {
+  font-size: 16px;
+  line-height: 1.8;
+  margin: 10px 0;
+}
+.memory-card time {
+  font-size: 11px;
+  color: #85abb6;
+}
+#history-list {
+  margin-top: 40px;
+}
+.neighbor-card {
+  display: grid;
+  gap: 5px;
+  border-top: 1px solid #a3d8d533;
+  padding: 15px 0;
+}
+.neighbor-card span {
+  font-size: 12px;
+  color: #9dbfc7;
+}
+.error {
+  font-size: 12px;
+  color: #ffd4b4;
+  line-height: 1.7;
+  min-height: 0;
+}
+.error:empty {
+  margin: 0;
+}
+#preferences {
+  position: fixed;
+  inset: 110px 25px 25px auto;
+  margin: 0;
+  width: 360px;
+  max-height: calc(100dvh - 135px);
+  padding: 24px;
+  background: #073547eb;
+}
+#preferences::backdrop {
+  background: #001c2f22;
+  backdrop-filter: none;
+}
+#preferences h2 {
+  font-size: 22px;
+}
+#preferences label {
+  margin: 17px 0;
+}
+#preferences .dialog-head small {
+  color: #95bdc6;
+  font-size: 9px;
+  letter-spacing: 0.18em;
+}
+#preferences .dialog-head h2 {
+  margin-top: 7px;
+}
+#preferences .note {
+  line-height: 1.7;
+  margin: 12px 0;
+}
+.color-row {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 20px;
+  align-items: center;
+}
+.color-row input[type='color'] {
+  height: 38px;
+  padding: 4px;
+  width: 68px;
+  cursor: pointer;
+}
+.color-row input[type='range'] {
+  width: 100%;
+}
+#size-value {
+  display: inline;
+  font-size: 11px;
+  color: #a0c4ca;
+}
+#selected-point {
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 0 0 15px;
+  color: #ffdca0;
+}
+#retry {
+  padding: 12px 22px;
+  background: #c3e8df;
+  color: #193e47;
+  border: 0;
+  border-radius: 20px;
+}
+@media (max-width: 950px) and (min-width: 651px) {
+  .main-nav {
+    left: auto;
+    right: 100px;
+    transform: none;
+  }
+  .main-nav button {
+    padding: 11px 15px;
+  }
+  .sea-note {
+    bottom: 180px;
+  }
+  .nearby-pill {
+    bottom: 180px;
+  }
+  .journey-card {
+    right: 3%;
+    width: 250px;
+  }
+  #globe {
+    width: 70%;
+    left: -7%;
+  }
+}
+@media (max-width: 650px) {
+  .main-nav {
+    top: auto;
+    bottom: 18px;
+    padding: 4px;
+    z-index: 12;
+    box-shadow: 0 4px 30px #00253488;
+  }
+  .main-nav button {
+    padding: 10px 17px;
+    font-size: 12px;
+  }
+  footer {
+    bottom: 72px;
+  }
+  footer span {
+    max-width: 220px;
+  }
+  .controls {
+    bottom: 108px;
+  }
+  .sea-note {
+    bottom: 208px;
+  }
+  .nearby-pill {
+    right: 24px;
+    bottom: 243px;
+    font-size: 10px;
+    padding: 8px 12px;
+  }
+  .greeting {
+    top: 53%;
+    font-size: 13px;
+    max-width: 90%;
+    white-space: normal;
+    width: max-content;
+  }
+  .screen-heading {
+    top: 28px;
+    left: 25px;
+  }
+  .screen-heading h1 {
+    font-size: 28px;
+    margin: 10px 0;
+  }
+  .screen-heading > p:last-child {
+    font-size: 12px;
+  }
+  .screen-heading .eyebrow {
+    font-size: 8px;
+  }
+  #globe {
+    top: 110px;
+    left: 0;
+    width: 100%;
+    height: 40vh;
+    min-height: 260px;
+    bottom: auto;
+  }
+  .journey-card {
+    position: relative;
+    top: auto;
+    right: auto;
+    transform: none;
+    width: calc(100% - 40px);
+    margin: calc(110px + max(40vh, 260px)) 20px 120px;
+    padding: 20px;
+  }
+  .journey-card h2 {
+    font-size: 20px;
+  }
+  .journey-card label {
+    margin: 14px 0;
+  }
+  .journey-card .note {
+    margin-bottom: 0;
+  }
+  .globe-tools {
+    top: calc(95px + max(40vh, 260px));
+    bottom: auto;
+    left: 25px;
+    right: 25px;
+    justify-content: space-between;
+    z-index: 2;
+  }
+  .globe-tools button {
+    padding: 6px 10px;
+    font-size: 10px;
+  }
+  .globe-tools label {
+    font-size: 10px;
+  }
+  .globe-caption {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    margin: -100px 25px 85px;
+    font-size: 9px;
+  }
+  .history-content {
+    margin-top: 38px;
+    margin-bottom: 100px;
+  }
+  .history-content h1 {
+    font-size: 30px;
+  }
+  .memory-card p {
+    font-size: 14px;
+  }
+  #preferences {
+    inset: auto 12px 12px;
+    margin: 0;
+    width: calc(100% - 24px);
+    max-height: 62dvh;
+    padding: 22px;
+    border-radius: 22px;
+  }
+  #preferences .dialog-head {
+    position: sticky;
+    top: -22px;
+    margin: -22px -22px 0;
+    padding: 18px 22px;
+    background: #073547;
+    z-index: 2;
+  }
+  #preferences h2 {
+    font-size: 20px;
+  }
+  .color-row {
+    grid-template-columns: 85px 1fr;
+  }
+  .location {
+    max-width: 260px;
+    line-height: 1.8;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+  }
+  .ripple {
+    animation: none;
+  }
+}
+
+.globe-tools input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: #b9e9dd;
+}
+.globe-tools label {
+  white-space: nowrap;
+}

@@ -66,3 +66,42 @@ test('eight original marine creatures have owned geometry and valid animations',
 test('unknown creature identifiers are rejected', () => {
   assert.throws(() => createCreature('unknown'), RangeError);
 });
+
+test('ホホジロザメは軽量時も目と五対のえらを保ち、通常・軽量で全動作が成立する', () => {
+  const actor = createCreature('great_white');
+  for (const detail of ['high', 'low']) {
+    actor.setDetail(detail);
+    let visibleGills = 0;
+    actor.object.traverse((mesh) => {
+      if (mesh.name === 'gill-slit' && mesh.visible) visibleGills++;
+      if (mesh.name === 'eye') assert.equal(mesh.material.userData.petTint, false);
+    });
+    assert.equal(visibleGills, 10);
+    for (const motion of [
+      'swim',
+      'power',
+      'turn',
+      'hover',
+      'range',
+      'bite',
+      'hooked',
+      'tired',
+      'air',
+      'landed',
+    ]) {
+      actor.setMotion(motion);
+      for (let frame = 0; frame < 180; frame++) actor.update(1 / 60);
+      actor.object.traverse((mesh) => {
+        if (!mesh.isMesh) return;
+        for (const name of ['position', 'normal'])
+          assert.ok(
+            mesh.geometry.attributes[name].array.every(Number.isFinite),
+            `${detail}/${motion}/${name}`,
+          );
+      });
+      const bounds = new THREE.Box3().setFromObject(actor.object);
+      assert.ok(bounds.getSize(new THREE.Vector3()).length() < actor.length * 2);
+    }
+  }
+  actor.dispose();
+});

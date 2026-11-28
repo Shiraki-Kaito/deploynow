@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>ホホジロザメ — うみのこ</title>
+  <style>
+    body {
+      margin: 0;
+      background: #0b2531;
+      color: #e9f2ee;
+      font: 15px system-ui;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    main {
+      height: 100svh;
+    }
+    header {
+      position: absolute;
+      top: 24px;
+      left: 28px;
+      pointer-events: none;
+    }
+    small {
+      letter-spacing: 0.22em;
+      color: #95c6c5;
+    }
+    h1 {
+      font-size: 26px;
+      font-weight: 500;
+      margin: 8px 0;
+    }
+    p {
+      color: #9fc1c7;
+    }
+    nav {
+      position: absolute;
+      bottom: 26px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      width: min(94%, 700px);
+    }
+    button,
+    select,
+    a {
+      font: inherit;
+      color: #dbefed;
+      border: 1px solid #60989966;
+      border-radius: 24px;
+      background: #103541cc;
+      padding: 10px 17px;
+      text-decoration: none;
+    }
+    button {
+      cursor: pointer;
+    }
+    button[aria-pressed='true'] {
+      background: #c2e6d9;
+      color: #163842;
+    }
+    #status {
+      position: absolute;
+      bottom: 88px;
+      left: 28px;
+      font-size: 12px;
+      color: #a3c3c8;
+    }
+    @media (max-width: 600px) {
+      header {
+        top: 20px;
+        left: 20px;
+      }
+      h1 {
+        font-size: 22px;
+      }
+      nav {
+        bottom: 18px;
+      }
+      button,
+      select,
+      a {
+        padding: 8px 12px;
+        font-size: 13px;
+      }
+      #status {
+        bottom: 112px;
+        left: 20px;
+      }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/build/three.module.js",
+        "three/addons/": "/vendor/three/addons/"
+      }
+    }
+  </script>
+  <main id="stage" aria-label="ホホジロザメの3Dプレビュー"></main>
+  <header>
+    <small>UMINOCO / MODEL STUDY</small>
+    <h1>ホホジロザメ</h1>
+    <p>ドラッグで回転・スクロールで拡大</p>
+  </header>
+  <div id="status" role="status">読み込み中</div>
+  <nav aria-label="モデルの表示">
+    <button data-view="side">横から</button><button data-view="front">正面</button
+    ><button data-view="below">腹側</button
+    ><button id="pause" aria-pressed="false">動きを止める</button
+    ><select id="motion" aria-label="動作">
+      <option value="swim">遊泳</option>
+      <option value="power">加速</option>
+      <option value="turn">旋回</option>
+      <option value="hover">その場で泳ぐ</option>
+      <option value="range">探索</option>
+      <option value="bite">ごはん</option>
+      <option value="hooked">身をよじる</option>
+      <option value="tired">休む</option>
+      <option value="air">跳ねる</option>
+      <option value="landed">着地</option></select
+    ><button id="detail" aria-pressed="false">軽量表示</button><a href="/">海へ戻る</a>
+  </nav>
+  <script type="module" src="/js/shark-preview.js"></script>
+</html>

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildGreatWhite } from './great-white.js';
 
 /** Original procedural game models. Proportions are illustrative, not zoological measurements. */
 export const EXTRA_SPECIES = [
@@ -239,17 +240,8 @@ const SHARK_PROFILE = [
 function shark(root, variant, animation, details) {
   const whale = variant === 'whale_shark',
     hammer = variant === 'hammerhead';
-  const greatWhite = variant === 'great_white',
-    zebra = variant === 'zebra_shark';
-  const top = whale
-    ? 0x326477
-    : greatWhite
-      ? 0x526d7a
-      : zebra
-        ? 0xb9a779
-        : hammer
-          ? 0x728e91
-          : 0x819b9c;
+  const zebra = variant === 'zebra_shark';
+  const top = whale ? 0x326477 : zebra ? 0xb9a779 : hammer ? 0x728e91 : 0x819b9c;
   const belly = whale ? 0xc1d4ca : zebra ? 0xe4d7b5 : 0xe2e5d8;
   const surface = material(top),
     underside = material(belly);
@@ -266,31 +258,19 @@ function shark(root, variant, animation, details) {
         [0.46, 0.11, 0.046],
         [0.48, 0.001, 0.002],
       ]
-    : greatWhite
+    : zebra
       ? [
-          [-0.43, 0.025, 0.035],
-          [-0.34, 0.053, 0.066],
-          [-0.2, 0.107, 0.132],
-          [-0.04, 0.149, 0.164],
-          [0.13, 0.145, 0.15],
-          [0.27, 0.116, 0.114],
-          [0.37, 0.072, 0.07],
-          [0.44, 0.028, 0.028],
-          [0.48, 0.001, 0.002],
+          [-0.43, 0.024, 0.024],
+          [-0.33, 0.045, 0.037],
+          [-0.18, 0.078, 0.056],
+          [-0.02, 0.111, 0.077],
+          [0.14, 0.12, 0.075],
+          [0.28, 0.111, 0.062],
+          [0.38, 0.082, 0.042],
+          [0.43, 0.04, 0.022],
+          [0.45, 0.001, 0.002],
         ]
-      : zebra
-        ? [
-            [-0.43, 0.024, 0.024],
-            [-0.33, 0.045, 0.037],
-            [-0.18, 0.078, 0.056],
-            [-0.02, 0.111, 0.077],
-            [0.14, 0.12, 0.075],
-            [0.28, 0.111, 0.062],
-            [0.38, 0.082, 0.042],
-            [0.43, 0.04, 0.022],
-            [0.45, 0.001, 0.002],
-          ]
-        : SHARK_PROFILE;
+      : SHARK_PROFILE;
   const body = torso(root, profile, top, belly);
   animation.bodies.push({ mesh: body, original: body.geometry.attributes.position.array.slice() });
   if (hammer) {
@@ -306,8 +286,8 @@ function shark(root, variant, animation, details) {
       0.0105,
     );
   } else {
-    const eyeX = whale ? 0.142 : greatWhite ? 0.105 : zebra ? 0.096 : 0.076;
-    const eyeZ = whale ? 0.34 : greatWhite ? 0.3 : 0.323;
+    const eyeX = whale ? 0.142 : zebra ? 0.096 : 0.076;
+    const eyeZ = whale ? 0.34 : 0.323;
     eyes(
       root,
       [
@@ -317,9 +297,9 @@ function shark(root, variant, animation, details) {
       whale ? 0.0085 : 0.011,
     );
   }
-  const mouthWidth = whale ? 0.104 : greatWhite ? 0.077 : 0.043;
+  const mouthWidth = whale ? 0.104 : 0.043;
   const mouthZ = whale ? 0.445 : 0.367;
-  const mouthY = greatWhite ? -0.066 : -0.034;
+  const mouthY = -0.034;
   curvedLine(
     root,
     [
@@ -328,29 +308,8 @@ function shark(root, variant, animation, details) {
       [mouthWidth, mouthY, mouthZ],
     ],
     groove,
-    greatWhite ? 0.005 : whale ? 0.0035 : 0.002,
+    whale ? 0.0035 : 0.002,
   );
-  if (greatWhite) {
-    // 小さな歯先だけを見せる。恐怖演出の大きな開口・誇張した表情は付けない。
-    const enamel = material(0xece9d6, false);
-    for (let i = -3; i <= 3; i++) {
-      const x = i * 0.016,
-        z = mouthZ + 0.018 - Math.abs(i) * 0.004;
-      details.push(
-        fin(
-          root,
-          [
-            [x - 0.004, mouthY - 0.008, z],
-            [x + 0.004, mouthY - 0.008, z],
-            [x, mouthY - 0.018, z + 0.001],
-          ],
-          enamel,
-          'z',
-          0.001,
-        ),
-      );
-    }
-  }
   for (const side of [-1, 1]) {
     for (let i = 0; i < 5; i++) {
       const z = (whale ? 0.24 : 0.21) - i * 0.024;
@@ -413,8 +372,8 @@ function shark(root, variant, animation, details) {
     fin(
       root,
       [
-        [0, greatWhite ? 0.14 : 0.077, 0.11],
-        [0, hammer ? 0.34 : greatWhite ? 0.35 : 0.29, -0.065],
+        [0, 0.077, 0.11],
+        [0, hammer ? 0.34 : 0.29, -0.065],
         [0, 0.1, -0.15],
         [0, 0.066, -0.16],
       ],
@@ -465,7 +424,7 @@ function shark(root, variant, animation, details) {
         [0, 0.255, -0.23],
         [0, 0.22, -0.26],
         [0, 0.02, -0.16],
-        [0, greatWhite ? -0.205 : -0.145, -0.23],
+        [0, -0.145, -0.23],
         [0, -0.12, -0.14],
         [0, -0.015, 0.005],
       ],
@@ -846,7 +805,8 @@ export function createCreature(id) {
   object.add(body);
   const animation = { bodies: [], fins: [], tails: [], tentacles: [], spots: [], bell: null };
   const details = [];
-  if (info.kind === 'shark') shark(body, id, animation, details);
+  if (id === 'great_white') buildGreatWhite(body, animation, details);
+  else if (info.kind === 'shark') shark(body, id, animation, details);
   else if (id === 'humpback') humpback(body, animation, details);
   else if (id === 'jellyfish') jellyfish(body, animation, details);
   else manta(body, animation, details);
@@ -929,8 +889,13 @@ export function createCreature(id) {
         }
         attribute.needsUpdate = true;
       }
-      for (const tail of animation.tails)
+      for (const tail of animation.tails) {
         tail.group.rotation[tail.axis] = Math.sin(phase * 2 + 1.4) * tail.strength * muscle;
+        if (tail.followBody) {
+          const z = tail.group.position.z;
+          tail.group.position.x = Math.sin(phase * 2 - z * 4) * bend(z) ** 2 * 0.025 * muscle;
+        }
+      }
       for (const entry of animation.fins)
         entry.group.rotation.z =
           Math.sin(phase + entry.side * 0.15) * entry.strength * entry.side * muscle;

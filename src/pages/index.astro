@@ -279,7 +279,11 @@
         <h2>海の一枚</h2>
         <button id="close-photo" class="close" aria-label="写真を閉じる">×</button>
       </div>
-      <img id="photo-preview" alt="うちの子の記念写真" /><a
+      <img id="photo-preview" alt="うちの子の記念写真" />
+      <label class="photo-caption"><input id="photo-caption" type="checkbox" checked />名前と海を写真に入れる</label>
+      <p class="note">撮り直すときは水槽へ戻ります。「うちの子に寄る」で大きく写せます。</p>
+      <button id="retake-photo">水槽に戻って撮り直す</button>
+      <a
         id="download-photo"
         class="save"
         download="うみのこ.png"

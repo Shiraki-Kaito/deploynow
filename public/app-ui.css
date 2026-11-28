@@ -1708,3 +1708,27 @@ body[data-choosing='true'] > #away-card {
     height: calc(100dvh - 24px);
   }
 }
+#photo-preview {
+  max-height: min(42dvh, max(80px, calc(100dvh - 350px)));
+}
+.photo-caption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  margin: 10px 0;
+}
+#photo-caption {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  accent-color: #a6e2cd;
+}
+#retake-photo {
+  width: 100%;
+  margin-bottom: 10px;
+  border: 1px solid #a2d4da55;
+  border-radius: 12px;
+  background: #ffffff0a;
+  padding: 12px;
+}

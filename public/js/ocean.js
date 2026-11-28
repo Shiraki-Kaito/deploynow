@@ -1001,13 +1001,19 @@ export function createOcean(container, initialPet) {
     canvas.height = renderer.domElement.height;
     const ctx = canvas.getContext('2d');
     ctx.drawImage(renderer.domElement, 0, 0);
+    const plainUrl = canvas.toDataURL('image/png');
     const fontSize = Math.max(20, canvas.width * 0.025);
     ctx.font = fontSize + 'px sans-serif';
     ctx.fillStyle = '#ecfffa';
     ctx.shadowColor = '#07394e';
     ctx.shadowBlur = 8;
-    ctx.fillText(pet.name + '  ·  ' + location, fontSize, fontSize * 2);
-    return canvas.toDataURL('image/png');
+    ctx.fillText(
+      pet.name + '  ·  ' + location,
+      fontSize,
+      fontSize * 2,
+      canvas.width - fontSize * 2,
+    );
+    return { captionUrl: canvas.toDataURL('image/png'), plainUrl };
   }
   changeFish(pet.species);
   return {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { decorationsFor, TANK_FLOOR, DECOR_TYPES } from './tank-layout.js';
 
 /** 同じ材質の静止部品を、外見を変えず一度の描画にまとめる。 */
@@ -61,9 +61,19 @@ function ornament(type) {
       // 底を広い面にして、球が砂の上に浮いて見える輪郭を避ける。
       positions.setXYZ(i, x * uneven, Math.max(-0.65, y * uneven), z * uneven);
     }
-    rock.computeVertexNormals();
-    add(rock, [0, 0.27, 0], [0.47, 0.42, 0.36]);
-    add(new THREE.IcosahedronGeometry(1, 1), [0.24, 0.14, 0.12], [0.19, 0.2, 0.22]);
+    // 非共有頂点のまま法線を計算すると、変形後に三角形の面が目立ってしまう。
+    // この岩は画像UVを使わないため、同じ位置を共有して陰影だけをなめらかにする。
+    rock.deleteAttribute('normal');
+    rock.deleteAttribute('uv');
+    const smoothRock = mergeVertices(rock);
+    rock.dispose();
+    smoothRock.computeVertexNormals();
+    add(smoothRock, [0, 0.27, 0], [0.47, 0.42, 0.36]);
+    add(
+      new THREE.IcosahedronGeometry(1, 1).deleteAttribute('uv'),
+      [0.24, 0.14, 0.12],
+      [0.19, 0.2, 0.22],
+    );
   } else if (type === 'coral') {
     const branch = (from, to, radius) => {
       const start = new THREE.Vector3(...from),

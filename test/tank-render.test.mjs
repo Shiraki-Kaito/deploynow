@@ -3,6 +3,30 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createTank } from '../public/js/tank.js';
 import { DECOR_TYPES, TANK_FLOOR } from '../public/js/tank-layout.js';
+
+test('岩の面の継ぎ目で法線が連続し、近景でも三角形の陰影が割れない', () => {
+  const scene = new THREE.Scene();
+  const tank = createTank(scene);
+  tank.set({ decorations: [{ id: 'smooth', type: 'rock', x: 0, z: 0, scale: 1, rotation: 0 }] });
+  let checked = 0;
+  scene.traverse((part) => {
+    if (!part.isMesh || part.userData.contactShadow) return;
+    const { position, normal } = part.geometry.attributes;
+    const seen = new Map();
+    for (let i = 0; i < position.count; i++) {
+      const key = [position.getX(i), position.getY(i), position.getZ(i)]
+        .map((v) => v.toFixed(6))
+        .join(',');
+      const direction = new THREE.Vector3().fromBufferAttribute(normal, i);
+      if (seen.has(key)) {
+        assert.ok(direction.dot(seen.get(key)) > 0.9999, '同じ位置の面が同じ法線を持つ');
+        checked++;
+      } else seen.set(key, direction);
+    }
+  });
+  assert.ok(checked > 100);
+  tank.set({ decorations: [] });
+});
 test('岩・サンゴ・海藻の頂点と外接球は有限で、配置の更新・削除ができる', () => {
   const scene = new THREE.Scene(),
     tank = createTank(scene);

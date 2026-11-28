@@ -1005,6 +1005,10 @@ export function createOcean(container, initialPet) {
       editing = value;
       editingPanelId = panelId;
       document.body.classList.toggle('ocean-editing', value);
+      if (!value && pet.phase && pet.phase !== 'home') {
+        greetingUntil = 0;
+        $('greeting').classList.add('quiet');
+      }
       if (!value && followPet) resetView();
       resize();
     },

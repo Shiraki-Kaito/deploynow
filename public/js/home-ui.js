@@ -161,6 +161,8 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
         ? `あと約${minutes}分でお出かけ。水の中をタップして遊ぼう。`
         : '帰宅すると、この水槽で一緒に過ごせます。';
       $('away-card').hidden = home;
+      $('away-title').textContent =
+        pet.phase === 'returning' ? '水槽へ帰っています。' : 'ただいま、お出かけ中。';
       $('away-location').textContent = `いまは ${pet.sea.name} を泳いでいます。`;
       $('away-time').textContent =
         pet.phase === 'returning'

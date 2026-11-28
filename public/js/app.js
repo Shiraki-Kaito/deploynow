@@ -14,6 +14,7 @@ let state = null,
   polling = false,
   screen = 'pet',
   choosing = false,
+  observing = false,
   pickerPet = null;
 const POLL_MS = 20000;
 const homeUI = createHomeUI({
@@ -265,6 +266,7 @@ $('pet-form').addEventListener('submit', async (event) => {
   }
 });
 async function showScreen(value) {
+  if (observing) setObservation(false);
   screen = value;
   ocean?.setActive(value === 'pet');
   for (const element of document.querySelectorAll(
@@ -345,13 +347,30 @@ $('place-home').onclick = async () => {
 };
 $('show-currents').onchange = () => globe?.setCurrents($('show-currents').checked);
 $('globe-focus').onclick = () => globe?.focus();
-$('photo').onclick = () => {
-  if (!state || !ocean) return;
+function capturePhoto() {
+  if (!state || !ocean || state.pet.phase !== 'home') return;
   const url = ocean.photo($('sea-title').textContent);
   $('photo-preview').src = url;
   $('download-photo').href = url;
   $('photo-dialog').showModal();
-};
+}
+$('photo').onclick = capturePhoto;
+$('observation-photo').onclick = capturePhoto;
+function setObservation(value) {
+  if (value && (!state || !ocean || screen !== 'pet' || choosing)) return;
+  observing = value;
+  document.body.classList.toggle('observing', value);
+  $('observation-controls').hidden = !value;
+  $(value ? 'stop-observing' : 'observe').focus();
+}
+$('observe').onclick = () => setObservation(true);
+$('stop-observing').onclick = () => setObservation(false);
+addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && observing && !document.querySelector('dialog[open]')) {
+    event.preventDefault();
+    setObservation(false);
+  }
+});
 $('close-photo').onclick = () => $('photo-dialog').close();
 $('nearby').onclick = () => $('neighbors-dialog').showModal();
 $('close-neighbors').onclick = () => $('neighbors-dialog').close();

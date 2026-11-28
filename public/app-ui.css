@@ -1325,6 +1325,58 @@ body[data-choosing='true'] > #away-card {
 .tank-editing .view-actions {
   visibility: hidden;
 }
+.header-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+}
+#observe {
+  white-space: nowrap;
+  padding: 10px 16px;
+  background: #104a5c88;
+}
+.observing
+  > :is(
+    header,
+    .main-nav,
+    .shade,
+    .greeting,
+    .sea-note,
+    .home-panel,
+    #away-card,
+    #nearby,
+    .controls,
+    footer
+  ) {
+  display: none;
+}
+#observation-controls {
+  position: fixed;
+  z-index: 5;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  text-align: right;
+}
+#observation-controls[hidden] {
+  display: none;
+}
+#observation-controls button {
+  border: 1px solid #a9ded766;
+  border-radius: 22px;
+  padding: 12px 18px;
+  color: #e1f4ef;
+  background: #073e53bb;
+  margin-left: 6px;
+}
+#observation-controls button:disabled {
+  opacity: 0.5;
+}
+#observation-status {
+  font-size: 12px;
+  text-shadow: 0 1px 4px #073e53;
+  margin: 8px 4px 0;
+}
 #tank-close-dialog {
   width: min(390px, calc(100vw - 32px));
   padding: 24px;

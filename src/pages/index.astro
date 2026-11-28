@@ -32,10 +32,14 @@
           <span id="activity">のんびり遊泳中</span>
         </p>
       </div>
-      <button class="icon-button" id="settings" aria-label="うちの子の設定">
+      <div class="header-actions"><button id="observe" class="text-button">眺める</button><button class="icon-button" id="settings" aria-label="うちの子の設定">
         <svg viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M8 4v6M16 14v6" /></svg>
-      </button>
+      </button></div>
     </header>
+    <aside id="observation-controls" aria-label="水槽を眺める" hidden>
+      <div><button id="stop-observing">表示を戻す</button><button id="observation-photo">撮影</button></div>
+      <p id="observation-status" role="status"></p>
+    </aside>
     <nav class="main-nav" aria-label="画面を選ぶ">
       <button id="nav-pet" aria-current="page">水槽</button
       ><button id="nav-world">海の地図</button><button id="nav-history">旅の記録</button>

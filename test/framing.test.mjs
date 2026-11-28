@@ -1,7 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { previewBounds } from '../public/js/framing.js';
+import { previewBounds, followingDistance } from '../public/js/framing.js';
+
+test('追従視点は横長画面の子供へ寄り、縦長画面と大型個体には余白を確保する', () => {
+  const child = { radius: 0.6, halfHeight: 0.2 };
+  const desktop = followingDistance(child, 43, 1280 / 496);
+  const phone = followingDistance(child, 52, 390 / 844);
+  assert.ok(desktop < 2.6);
+  assert.ok(phone > desktop);
+  const adult = followingDistance({ radius: 1.2, halfHeight: 0.4 }, 43, 1280 / 496);
+  assert.ok(Math.abs(adult - desktop * 2) < 1e-10);
+  assert.ok(followingDistance(child, 43, 1280 / 496, 0.64) >= desktop);
+  for (const aspect of [0.46, 1, 2.58]) {
+    const distance = followingDistance(child, 43, aspect);
+    const halfAngle = Math.atan(Math.tan((43 * Math.PI) / 360) * aspect);
+    assert.ok(Math.asin(child.radius / distance) < halfAngle);
+  }
+});
 
 test('選択画面の寸法と中心は、直前の遊泳位置や表示倍率に影響されない', () => {
   const holder = new THREE.Group();

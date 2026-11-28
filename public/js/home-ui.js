@@ -167,7 +167,13 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
           ? `帰宅まで約${minutes}分`
           : `${pet.journey.destination}まで約${minutes}分。その後、水槽へ帰ります。`;
       $('return-home').hidden = pet.phase === 'returning';
-      for (const id of ['call', 'feed', 'photo', 'follow-pet']) $(id).disabled = !home;
+      for (const id of ['call', 'feed', 'photo', 'observation-photo', 'follow-pet'])
+        $(id).disabled = !home;
+      $('observation-status').textContent = home
+        ? 'タップでふれあう · ドラッグで見回す'
+        : pet.phase === 'returning'
+          ? `帰宅まで約${minutes}分 · ${pet.sea.name}`
+          : `お出かけ中 · ${pet.sea.name}`;
       $('world-home').textContent = pet.home.name;
       $('world-current').textContent = home ? `${pet.home.name}の水槽` : pet.sea.name;
       $('world-target').textContent = home ? '水槽で休憩中' : pet.journey.destination;

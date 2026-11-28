@@ -4,7 +4,7 @@ import { createTank } from './tank.js';
 import { decorationsFor, TANK_FLOOR } from './tank-layout.js';
 import { TankNavigation, bodyEnvelope } from './tank-navigation.js';
 import { TankRouteFollower } from './tank-route-follower.js';
-import { previewBounds, swimmingBounds } from './framing.js';
+import { previewBounds, swimmingBounds, followingDistance } from './framing.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadActor, applyAppearance } from './actors.js';
@@ -42,6 +42,7 @@ export function createOcean(container, initialPet) {
   }
   function resetView() {
     clearViewInertia();
+    controls.minDistance = 2.6;
     followPet = false;
     document.body.classList.remove('following-pet');
     $('follow-pet')?.setAttribute('aria-pressed', 'false');
@@ -727,11 +728,8 @@ export function createOcean(container, initialPet) {
     $('tank-focus-pet').setAttribute('aria-pressed', 'true');
     $('tank-focus-home').setAttribute('aria-pressed', 'false');
     const fraction = editing && innerWidth >= 650 ? 0.64 : 0.9;
-    const distance = Math.max(
-      2.6,
-      navigation.body.radius /
-        (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * fraction * 0.8),
-    );
+    const distance = followingDistance(navigation.body, camera.fov, camera.aspect, fraction);
+    controls.minDistance = Math.min(2.6, distance);
     controls.maxDistance = Math.max(controls.maxDistance, distance + 2);
     controls.target.copy(holder.position);
     camera.position.copy(holder.position).add(new THREE.Vector3(0, 0.35, distance));

@@ -1,5 +1,14 @@
 import * as THREE from 'three';
 
+/** 旋回する全身と少し上からの視線に余白を残し、縦横どちらも画面へ収める。 */
+export function followingDistance(body, verticalFovDegrees, aspect, widthFraction = 0.9) {
+  const tangent = Math.tan((verticalFovDegrees * Math.PI) / 360);
+  const horizontalAngle = Math.atan(tangent * aspect * widthFraction * 0.8);
+  const horizontal = body.radius / Math.sin(horizontalAngle);
+  const vertical = (body.halfHeight + body.radius * 0.25) / (tangent * 0.78) + body.radius * 0.5;
+  return Math.max(1, horizontal, vertical);
+}
+
 /** 直前の表示位置・大きさに左右されない、プレビュー姿勢でのモデル寸法。 */
 export function previewBounds(object, frame, rotation) {
   frame.updateWorldMatrix(true, true);

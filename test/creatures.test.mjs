@@ -24,31 +24,36 @@ test('eight original marine creatures have owned geometry and valid animations',
     });
     assert.ok(meshCount > 10);
     assert.ok(tintable > 0);
-    for (const motion of [
-      'swim',
-      'power',
-      'hover',
-      'turn',
-      'range',
-      'bite',
-      'hooked',
-      'tired',
-      'air',
-      'landed',
-    ]) {
-      actor.setMotion(motion);
-      for (let step = 0; step < 120; step++) actor.update(1 / 60);
-      actor.object.traverse((item) => {
-        if (item.isMesh)
-          assert.ok(
-            item.geometry.attributes.position.array.every(Number.isFinite),
-            `${species.id} ${motion} finite geometry`,
-          );
-      });
-      const animatedSize = new THREE.Box3()
-        .setFromObject(actor.object)
-        .getSize(new THREE.Vector3());
-      assert.ok(animatedSize.length() < actor.length * 2.5, `${species.id} bounded animation`);
+    for (const detail of ['high', 'low']) {
+      actor.setDetail(detail);
+      for (const motion of [
+        'swim',
+        'power',
+        'hover',
+        'turn',
+        'range',
+        'bite',
+        'hooked',
+        'tired',
+        'air',
+        'landed',
+      ]) {
+        actor.setMotion(motion);
+        for (let step = 0; step < 120; step++) actor.update(1 / 60);
+        actor.object.traverse((item) => {
+          if (item.isMesh)
+            assert.ok(
+              ['position', 'normal'].every((name) =>
+                item.geometry.attributes[name].array.every(Number.isFinite),
+              ),
+              `${species.id} ${motion} finite geometry`,
+            );
+        });
+        const animatedSize = new THREE.Box3()
+          .setFromObject(actor.object)
+          .getSize(new THREE.Vector3());
+        assert.ok(animatedSize.length() < actor.length * 2.5, `${species.id} bounded animation`);
+      }
     }
     actor.setDetail('low');
     actor.update(0);

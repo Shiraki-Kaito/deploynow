@@ -3,7 +3,7 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
-  /><title>ホホジロザメ — うみのこ</title>
+  /><title>生きもの図鑑 — うみのこ</title>
   <style>
     body {
       margin: 0;
@@ -104,16 +104,21 @@
       }
     }
   </script>
-  <main id="stage" aria-label="ホホジロザメの3Dプレビュー"></main>
+  <main id="stage" aria-label="生きものの3Dプレビュー"></main>
   <header>
-    <small>UMINOCO / MODEL STUDY</small>
+    <small>UMINOCO / MARINE LIFE</small>
     <h1>ホホジロザメ</h1>
     <p>ドラッグで回転・スクロールで拡大</p>
+    <select
+      id="preview-species"
+      aria-label="比較する生きもの"
+      style="pointer-events: auto"
+    ></select>
   </header>
   <div id="status" role="status">読み込み中</div>
   <nav aria-label="モデルの表示">
     <button data-view="side">横から</button><button data-view="front">正面</button
-    ><button data-view="below">腹側</button
+    ><button data-view="below">腹側</button><button data-view="top">真上</button
     ><button id="pause" aria-pressed="false">動きを止める</button
     ><select id="motion" aria-label="動作">
       <option value="swim">遊泳</option>

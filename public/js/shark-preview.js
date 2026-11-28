@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createCreature } from './creatures.js';
-import { applyAppearance } from './actors.js';
+import { SPECIES, loadActor, applyAppearance } from './actors.js';
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
@@ -25,16 +24,64 @@ for (const [color, intensity, position] of [
   light.position.set(...position);
   scene.add(light);
 }
-const actor = createCreature('great_white');
-scene.add(actor.object);
-applyAppearance(actor, {
+let actor;
+let requestVersion = 0;
+const holder = new THREE.Group();
+scene.add(holder);
+const speciesSelect = document.querySelector('#preview-species');
+for (const species of SPECIES) {
+  const option = document.createElement('option');
+  option.value = species.id;
+  option.textContent = species.ja;
+  speciesSelect.append(option);
+}
+const appearance = {
   color: '#ffffff',
   tint: 0,
   pattern: 'natural',
-  patternColor: '#89d5cf',
-  patternStrength: 0,
-});
-const views = { side: [6, 1.1, 2.2], front: [0.2, 0.6, 7], below: [4, -3, 3.8] };
+  patternColor: '#79b8ba',
+  patternStrength: 0.6,
+};
+async function selectSpecies(id) {
+  const version = ++requestVersion;
+  document.querySelector('#status').textContent = '読み込み中';
+  try {
+    const next = await loadActor(id);
+    if (version !== requestVersion) {
+      next.dispose();
+      return;
+    }
+    actor?.dispose();
+    actor = next;
+    holder.clear();
+    holder.scale.setScalar(1);
+    holder.updateMatrixWorld(true);
+    holder.add(actor.object);
+    const bounds = new THREE.Box3().setFromObject(actor.object),
+      size = bounds.getSize(new THREE.Vector3());
+    const center = bounds.getCenter(new THREE.Vector3());
+    actor.object.position.sub(center);
+    holder.scale.setScalar(4 / Math.max(size.x, size.y, size.z));
+    applyAppearance(actor, appearance);
+    actor.setMotion(document.querySelector('#motion').value);
+    actor.setDetail(
+      document.querySelector('#detail').getAttribute('aria-pressed') === 'true' ? 'low' : 'high',
+    );
+    document.querySelector('h1').textContent = SPECIES.find((item) => item.id === id).ja;
+    document.querySelector('#status').textContent =
+      '海で使う実モデル · 大きさを揃えて比較しています';
+    speciesSelect.value = id;
+  } catch (error) {
+    document.querySelector('#status').textContent = '読み込みに失敗しました：' + error.message;
+  }
+}
+speciesSelect.onchange = () => selectSpecies(speciesSelect.value);
+const views = {
+  side: [6, 1.1, 2.2],
+  front: [0.2, 0.6, 7],
+  below: [4, -3, 3.8],
+  top: [0.01, 7, 0.5],
+};
 function view(name) {
   camera.position.set(...views[name]);
   controls.update();
@@ -48,17 +95,17 @@ document.querySelector('#pause').onclick = (event) => {
   event.currentTarget.setAttribute('aria-pressed', String(paused));
   event.currentTarget.textContent = paused ? '泳がせる' : '動きを止める';
 };
-document.querySelector('#motion').onchange = (event) => actor.setMotion(event.target.value);
+document.querySelector('#motion').onchange = (event) => actor?.setMotion(event.target.value);
 document.querySelector('#detail').onclick = (event) => {
   const low = event.currentTarget.getAttribute('aria-pressed') !== 'true';
   event.currentTarget.setAttribute('aria-pressed', String(low));
-  actor.setDetail(low ? 'low' : 'high');
+  actor?.setDetail(low ? 'low' : 'high');
 };
 const timer = new THREE.Timer();
 let frame;
 function render() {
   timer.update();
-  if (!paused) actor.update(timer.getDelta());
+  if (!paused) actor?.update(timer.getDelta());
   controls.update();
   renderer.render(scene, camera);
   frame = requestAnimationFrame(render);
@@ -77,9 +124,11 @@ addEventListener('pagehide', (event) => {
   removeEventListener('resize', resize);
   controls.dispose();
   timer.dispose();
-  actor.dispose();
+  requestVersion++;
+  actor?.dispose();
   renderer.dispose();
 });
-document.querySelector('#status').textContent = '実際に海で使う3Dモデルを表示しています';
+const initial = new URLSearchParams(location.search).get('species');
+selectSpecies(SPECIES.some((item) => item.id === initial) ? initial : 'great_white');
 resize();
 render();

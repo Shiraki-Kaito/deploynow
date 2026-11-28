@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildGreatWhite } from './great-white.js';
+import { bodyGeometry, finGeometry, sampleSection, addMarineSkin } from './marine-surface.js';
 
 /** Original procedural game models. Proportions are illustrative, not zoological measurements. */
 export const EXTRA_SPECIES = [
@@ -115,87 +116,21 @@ function ellipsoid(parent, surface, position, scale, segments = 16) {
   return result;
 }
 
-/** Build an elliptical body from longitudinal radius samples; +Z is the nose. */
-function torso(parent, profile, top, belly, segments = 24) {
-  const points = [],
-    colors = [],
-    indices = [];
-  const dorsalColor = new THREE.Color(top),
-    ventralColor = new THREE.Color(belly);
-  for (let ring = 0; ring < profile.length; ring++) {
-    const [z, width, height, y = 0] = profile[ring];
-    for (let spoke = 0; spoke <= segments; spoke++) {
-      const angle = (spoke / segments) * Math.PI * 2;
-      const vertical = Math.sin(angle);
-      points.push(Math.cos(angle) * width, vertical * height + y, z);
-      const color = dorsalColor
-        .clone()
-        .lerp(ventralColor, THREE.MathUtils.smoothstep(-vertical, -0.05, 0.65));
-      colors.push(color.r, color.g, color.b);
-      if (ring < profile.length - 1 && spoke < segments) {
-        const a = ring * (segments + 1) + spoke,
-          b = a + segments + 1;
-        indices.push(a, a + 1, b, a + 1, b + 1, b);
-      }
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  const result = mesh(parent, geometry, material(0xffffff, true, { vertexColors: true }));
-  return result;
+/** 共通の滑らかな断面と肌を用い、種類ごとの形と色は呼び出し側で指定する。 */
+function torso(parent, profile, top, belly, pattern = 'plain') {
+  const skin = addMarineSkin(
+    material(0xffffff, true, { vertexColors: true, roughness: 0.5 }),
+    pattern,
+  );
+  return mesh(parent, bodyGeometry(profile, top, belly), skin);
 }
-
-/** A thin cambered fin. The outline lies in a plane perpendicular to thicknessAxis. */
-function fin(parent, outline, surface, thicknessAxis = 'y', thickness = 0.008, tipColor = null) {
-  const axis = { x: 0, y: 1, z: 2 }[thicknessAxis];
-  const perimeter = new THREE.CatmullRomCurve3(
-    outline.map((p) => new THREE.Vector3(...p)),
-    true,
-    'centripetal',
-  )
-    .getPoints(24)
-    .slice(0, -1);
-  const center = perimeter
-    .reduce((sum, p) => sum.add(p), new THREE.Vector3())
-    .divideScalar(perimeter.length);
-  const positions = [],
-    indices = [],
-    colors = [];
-  const baseColor = new THREE.Color(0xffffff),
-    darkColor = new THREE.Color(tipColor || 0xffffff);
-  const farthest = Math.max(...perimeter.map((p) => p.distanceTo(perimeter[0])));
-  for (const side of [1, -1]) {
-    const peak = center.clone();
-    peak.setComponent(axis, peak.getComponent(axis) + side * thickness);
-    positions.push(...peak.toArray());
-    colors.push(1, 1, 1);
-    for (const p of perimeter) {
-      positions.push(...p.toArray());
-      const factor = tipColor
-        ? THREE.MathUtils.smoothstep(p.distanceTo(perimeter[0]) / farthest, 0.79, 0.94)
-        : 0;
-      const color = baseColor.clone().lerp(darkColor, factor);
-      colors.push(color.r, color.g, color.b);
-    }
-  }
-  const count = perimeter.length;
-  for (let i = 0; i < count; i++) {
-    const next = (i + 1) % count;
-    indices.push(0, i + 1, next + 1, count + 1, count + 2 + next, count + 2 + i);
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  const finMaterial = surface.clone();
-  finMaterial.userData = { ...surface.userData };
-  finMaterial.vertexColors = true;
-  finMaterial.side = THREE.DoubleSide;
-  return mesh(parent, geometry, finMaterial);
+function fin(parent, outline, surface, axis = 'y', thickness = 0.008, tipColor = null) {
+  const geometry = finGeometry(outline, axis, thickness, surface.color, tipColor);
+  const skin = addMarineSkin(surface.clone(), surface.userData.skinPattern || 'plain');
+  skin.color.set(0xffffff);
+  skin.vertexColors = true;
+  skin.side = THREE.DoubleSide;
+  return mesh(parent, geometry, skin);
 }
 
 function curvedLine(parent, points, surface, radius = 0.0025, closed = false) {
@@ -270,31 +205,61 @@ function shark(root, variant, animation, details) {
           [0.43, 0.04, 0.022],
           [0.45, 0.001, 0.002],
         ]
-      : SHARK_PROFILE;
-  const body = torso(root, profile, top, belly);
+      : hammer
+        ? [
+            [-0.45, 0.019, 0.025],
+            [-0.32, 0.04, 0.047],
+            [-0.14, 0.072, 0.079],
+            [0.05, 0.092, 0.086],
+            [0.2, 0.073, 0.065],
+            [0.3, 0.053, 0.037],
+            [0.38, 0.035, 0.022],
+            [0.4, 0.0005, 0.0005],
+          ]
+        : SHARK_PROFILE;
+  surface.userData.skinPattern = whale ? 'whale' : zebra ? 'zebra' : 'plain';
+  const body = torso(root, profile, top, belly, surface.userData.skinPattern);
   animation.bodies.push({ mesh: body, original: body.geometry.attributes.position.array.slice() });
   if (hammer) {
-    const head = ellipsoid(root, surface, [0, 0.006, 0.355], [0.294, 0.048, 0.072], 28);
-    head.rotation.x = -0.08;
-    ellipsoid(root, underside, [0, -0.023, 0.355], [0.28, 0.026, 0.063], 24);
+    const head = fin(
+      root,
+      [
+        [-0.29, 0, 0.3],
+        [-0.305, 0, 0.385],
+        [-0.265, 0, 0.419],
+        [-0.15, 0, 0.407],
+        [0, 0, 0.42],
+        [0.15, 0, 0.407],
+        [0.265, 0, 0.419],
+        [0.305, 0, 0.385],
+        [0.29, 0, 0.3],
+        [0.13, 0, 0.321],
+        [0, 0, 0.335],
+        [-0.13, 0, 0.321],
+      ],
+      surface,
+      'y',
+      0.026,
+    );
+    head.name = 'cephalofoil';
     eyes(
       root,
       [
-        [-0.285, 0.009, 0.374],
-        [0.285, 0.009, 0.374],
+        [-0.297, 0.003, 0.385],
+        [0.297, 0.003, 0.385],
       ],
-      0.0105,
+      0.007,
     );
   } else {
-    const eyeX = whale ? 0.142 : zebra ? 0.096 : 0.076;
     const eyeZ = whale ? 0.34 : 0.323;
+    const eyeX = sampleSection(profile, eyeZ).width * 0.99;
     eyes(
       root,
       [
         [-eyeX, 0.016, eyeZ],
         [eyeX, 0.016, eyeZ],
       ],
-      whale ? 0.0085 : 0.011,
+      whale ? 0.006 : 0.0075,
     );
   }
   const mouthWidth = whale ? 0.104 : 0.043;
@@ -312,19 +277,28 @@ function shark(root, variant, animation, details) {
   );
   for (const side of [-1, 1]) {
     for (let i = 0; i < 5; i++) {
-      const z = (whale ? 0.24 : 0.21) - i * 0.024;
-      const x = side * radiusAt(profile, z).width;
-      details.push(
-        curvedLine(
-          root,
-          [
-            [x * 0.91, 0.055, z],
-            [x, 0.006, z - 0.009],
-            [x * 0.9, -0.045, z - 0.004],
-          ],
-          groove,
-          0.0022,
-        ),
+      const z = (whale ? 0.23 : 0.21) - i * 0.023,
+        r = sampleSection(profile, z),
+        points = [];
+      for (let j = 0; j <= 10; j++) {
+        const a = THREE.MathUtils.lerp(0.58, -0.7, j / 10);
+        points.push([
+          side * (Math.cos(a) * r.width + 0.001),
+          r.center + Math.sin(a) * r.height,
+          z - 0.006 * Math.sin((j / 10) * Math.PI),
+        ]);
+      }
+      const gill = curvedLine(root, points, groove, 0.00125);
+      gill.name = 'gill-slit';
+    }
+    if (!hammer) {
+      const r = sampleSection(profile, whale ? 0.438 : 0.414);
+      ellipsoid(
+        root,
+        groove,
+        [side * r.width * 0.65, -r.height * 0.65, whale ? 0.438 : 0.414],
+        [0.006, 0.0015, 0.003],
+        12,
       );
     }
     const pectoral = new THREE.Group();
@@ -343,7 +317,7 @@ function shark(root, variant, animation, details) {
       0.009,
       variant === 'reef_shark' ? 0x182c32 : null,
     );
-    animation.fins.push({ group: pectoral, side, strength: zebra ? 0.025 : whale ? 0.055 : 0.07 });
+    animation.fins.push({ group: pectoral, side, strength: zebra ? 0.018 : whale ? 0.02 : 0.025 });
     fin(
       root,
       [
@@ -433,28 +407,25 @@ function shark(root, variant, animation, details) {
       0.007,
       variant === 'reef_shark' ? 0x243940 : null,
     );
-  animation.tails.push({ group: tail, axis: 'y', strength: zebra ? 0.12 : whale ? 0.15 : 0.23 });
+  animation.tails.push({
+    group: tail,
+    axis: 'y',
+    strength: zebra ? 0.1 : whale ? 0.11 : 0.19,
+    followBody: true,
+  });
+  if (zebra)
+    for (const side of [-1, 1])
+      curvedLine(
+        root,
+        [
+          [side * 0.025, -0.025, 0.419],
+          [side * 0.03, -0.047, 0.416],
+          [side * 0.027, -0.06, 0.402],
+        ],
+        surface,
+        0.0025,
+      );
   if (whale || zebra) {
-    const dotSurface = material(zebra ? 0x564c39 : 0xd7e6cf, false, { roughness: 0.8 });
-    // Surface spots are independent small meshes; they follow the body flex in update().
-    for (let row = 0; row < 7; row++) {
-      const angle = 0.18 + (row / 6) * (Math.PI - 0.36);
-      for (let col = 0; col < 16; col++) {
-        const z = -0.25 + col * 0.04 + (row % 2) * 0.008;
-        const r = radiusAt(profile, z);
-        const p = [Math.cos(angle) * (r.width + 0.0015), Math.sin(angle) * (r.height + 0.0015), z];
-        const dot = ellipsoid(
-          root,
-          dotSurface,
-          p,
-          [zebra ? 0.0045 : 0.005, 0.003, zebra ? 0.0045 : 0.005],
-          6,
-        );
-        dot.userData.restPosition = dot.position.clone();
-        animation.spots.push(dot);
-        details.push(dot);
-      }
-    }
     for (const side of [-1, 1]) {
       const ridgePoints = [-0.25, -0.02, 0.17].map((z) => {
         const radius = radiusAt(profile, z);
@@ -466,330 +437,449 @@ function shark(root, variant, animation, details) {
 }
 
 function radiusAt(profile, z) {
-  for (let i = 1; i < profile.length; i++)
-    if (z <= profile[i][0]) {
-      const a = profile[i - 1],
-        b = profile[i],
-        t = (z - a[0]) / (b[0] - a[0]);
-      return {
-        width: THREE.MathUtils.lerp(a[1], b[1], t),
-        height: THREE.MathUtils.lerp(a[2], b[2], t),
-      };
-    }
-  return { width: 0, height: 0 };
+  return sampleSection(profile, z);
 }
 
 function humpback(root, animation, details) {
-  const surface = material(0x385867),
-    pale = material(0xb9c9c6),
-    groove = material(0x263f4b, false);
-  const body = torso(
-    root,
-    [
-      [-0.47, 0.028, 0.034],
-      [-0.34, 0.055, 0.069],
-      [-0.2, 0.102, 0.119],
-      [-0.03, 0.147, 0.155],
-      [0.15, 0.16, 0.15],
-      [0.3, 0.13, 0.113],
-      [0.42, 0.095, 0.077],
-      [0.49, 0.015, 0.02],
-      [0.5, 0.001, 0.001],
-    ],
-    0x385867,
-    0xaabbb8,
-  );
+  const surface = material(0x273b47),
+    pale = material(0xd7d9cf),
+    groove = material(0x445156, false);
+  surface.userData.skinPattern = 'cetacean';
+  pale.userData.skinPattern = 'cetacean';
+  const profile = [
+    [-0.51, 0.025, 0.033],
+    [-0.39, 0.046, 0.054],
+    [-0.24, 0.082, 0.087],
+    [-0.07, 0.124, 0.126],
+    [0.12, 0.144, 0.13],
+    [0.27, 0.132, 0.1],
+    [0.38, 0.107, 0.063],
+    [0.46, 0.065, 0.032],
+    [0.51, 0.001, 0.003],
+  ];
+  const body = torso(root, profile, 0x253946, 0xaebdb9, 'cetacean');
   animation.bodies.push({
     mesh: body,
     original: body.geometry.attributes.position.array.slice(),
     vertical: true,
   });
+  const eyeRadius = sampleSection(profile, 0.29);
   eyes(
     root,
     [
-      [-0.133, -0.015, 0.277],
-      [0.133, -0.015, 0.277],
+      [-eyeRadius.width, -0.005, 0.29],
+      [eyeRadius.width, -0.005, 0.29],
     ],
-    0.009,
+    0.0065,
   );
-  curvedLine(
-    root,
-    [
-      [-0.12, -0.035, 0.27],
-      [-0.08, -0.047, 0.41],
-      [0, -0.04, 0.49],
-      [0.08, -0.047, 0.41],
-      [0.12, -0.035, 0.27],
-    ],
-    groove,
-    0.003,
-  );
-  for (let i = -3; i <= 3; i++) {
-    details.push(
-      curvedLine(
-        root,
-        [
-          [i * 0.018, -0.064, 0.43],
-          [i * 0.025, -0.132, 0.24],
-          [i * 0.027, -0.148, 0.04],
-          [i * 0.019, -0.12, -0.16],
-        ],
-        pale,
-        0.0023,
-      ),
-    );
+  const mouth = [];
+  for (let i = 0; i <= 32; i++) {
+    const t = -1 + i / 16,
+      z = 0.28 + 0.224 * (1 - t * t),
+      r = sampleSection(profile, z),
+      x = t * r.width * 0.99;
+    mouth.push([x, -r.height * Math.sqrt(Math.max(0, 1 - (x / r.width) ** 2)) - 0.001, z]);
+  }
+  curvedLine(root, mouth, groove, 0.0018);
+  // 喉の畝は体表上に配置し、線が空中を横切らないよう断面から位置を決める。
+  for (let i = -6; i <= 6; i++) {
+    const points = [];
+    for (let j = 0; j <= 22; j++) {
+      const z = 0.445 - j * 0.025,
+        r = sampleSection(profile, z),
+        x = (i / 7) * r.width * 0.83;
+      points.push([x, -r.height * Math.sqrt(Math.max(0, 1 - (x / r.width) ** 2)) - 0.001, z]);
+    }
+    const pleat = curvedLine(root, points, groove, 0.0009);
+    pleat.name = 'throat-pleat';
   }
   for (const side of [-1, 1]) {
     const flipper = new THREE.Group();
-    flipper.position.set(side * 0.13, -0.045, 0.12);
+    flipper.position.set(side * 0.119, -0.042, 0.17);
     root.add(flipper);
     fin(
       flipper,
       [
-        [0, 0, 0.06],
-        [side * 0.15, -0.025, -0.05],
-        [side * 0.39, -0.06, -0.22],
-        [side * 0.37, -0.055, -0.27],
-        [side * 0.14, -0.015, -0.15],
-        [side * 0.01, 0, -0.05],
+        [0, 0, 0.038],
+        [side * 0.09, -0.016, -0.01],
+        [side * 0.21, -0.032, -0.09],
+        [side * 0.36, -0.048, -0.24],
+        [side * 0.4, -0.046, -0.31],
+        [side * 0.35, -0.038, -0.3],
+        [side * 0.19, -0.017, -0.17],
+        [side * 0.028, 0, -0.065],
       ],
       pale,
       'y',
-      0.012,
+      0.009,
     );
-    animation.fins.push({ group: flipper, side, strength: 0.12 });
-    for (let i = 0; i < 4; i++)
+    animation.fins.push({ group: flipper, side, strength: 0.075 });
+    for (let i = 0; i < 7; i++) {
+      const t = (i + 1) / 9;
+      details.push(
+        ellipsoid(
+          flipper,
+          pale,
+          [side * (0.04 + t * 0.32), -0.01 - t * 0.04, -0.005 - t * 0.22],
+          [0.009 - t * 0.004, 0.005, 0.009],
+          12,
+        ),
+      );
+    }
+    for (let i = 0; i < 7; i++) {
+      const z = 0.32 + i * 0.024,
+        r = sampleSection(profile, z),
+        x = side * r.width * 0.65;
+      details.push(ellipsoid(root, surface, [x, r.height * 0.765, z], [0.006, 0.004, 0.007], 12));
+    }
+    for (let i = 0; i < 4; i++) {
+      const z = 0.36 + i * 0.028,
+        r = sampleSection(profile, z);
       details.push(
         ellipsoid(
           root,
-          surface,
-          [side * (0.025 + i * 0.019), 0.055 + i * 0.008, 0.42 - i * 0.023],
-          [0.007, 0.008, 0.009],
-          8,
+          pale,
+          [side * r.width * 0.7, -r.height * 0.72, z],
+          [0.0045, 0.003, 0.005],
+          10,
         ),
       );
+    }
   }
   fin(
     root,
     [
-      [0, 0.12, -0.09],
-      [0, 0.195, -0.18],
-      [0, 0.063, -0.3],
+      [0, 0.101, -0.17],
+      [0, 0.157, -0.24],
+      [0, 0.161, -0.27],
+      [0, 0.06, -0.34],
     ],
     surface,
     'x',
-    0.017,
+    0.012,
   );
   const tail = new THREE.Group();
-  tail.position.set(0, 0, -0.44);
+  tail.position.z = -0.48;
   root.add(tail);
   fin(
     tail,
     [
-      [0, 0, 0.03],
-      [-0.25, 0.014, -0.13],
-      [-0.27, 0.01, -0.17],
-      [-0.12, -0.003, -0.18],
+      [0, 0, 0.025],
+      [-0.12, 0.006, -0.05],
+      [-0.3, 0.008, -0.16],
+      [-0.31, 0.008, -0.19],
+      [-0.23, 0.002, -0.197],
+      [-0.16, -0.002, -0.185],
+      [-0.09, -0.002, -0.18],
       [0, 0, -0.12],
-      [0.12, -0.003, -0.18],
-      [0.27, 0.01, -0.17],
-      [0.25, 0.014, -0.13],
+      [0.09, -0.002, -0.18],
+      [0.16, -0.002, -0.185],
+      [0.23, 0.002, -0.197],
+      [0.31, 0.008, -0.19],
+      [0.3, 0.008, -0.16],
+      [0.12, 0.006, -0.05],
     ],
     surface,
     'y',
-    0.013,
+    0.012,
   );
-  animation.tails.push({ group: tail, axis: 'x', strength: 0.2 });
-  ellipsoid(root, groove, [0, 0.123, 0.246], [0.017, 0.003, 0.023], 10);
+  animation.tails.push({ group: tail, axis: 'x', strength: 0.18, followBody: true });
+  const blow = sampleSection(profile, 0.25);
+  for (const side of [-1, 1])
+    curvedLine(
+      root,
+      [
+        [side * 0.003, blow.height + 0.001, 0.266],
+        [side * 0.009, blow.height + 0.002, 0.252],
+        [side * 0.007, blow.height + 0.001, 0.243],
+      ],
+      groove,
+      0.0023,
+    );
 }
 
+function ribbonArm(parent, surface, theta) {
+  const positions = [],
+    indices = [],
+    rows = 40;
+  for (let row = 0; row <= rows; row++) {
+    const t = row / rows,
+      y = 0.135 - t * 0.32,
+      width = 0.022 * (1 - t * 0.65);
+    for (let col = 0; col <= 6; col++) {
+      const lateral = (col / 6 - 0.5) * 2;
+      const radial = 0.035 + Math.sin(t * 8 + theta) * 0.009;
+      const curl = Math.sin(t * 38 + lateral * 2) * 0.008 * Math.abs(lateral);
+      positions.push(
+        Math.cos(theta) * radial - Math.sin(theta) * (lateral * width),
+        y + curl,
+        Math.sin(theta) * radial + Math.cos(theta) * lateral * width,
+      );
+      if (row < rows && col < 6) {
+        const a = row * 7 + col,
+          b = a + 7;
+        indices.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const arm = mesh(parent, geometry, surface);
+  arm.name = 'oral-arm';
+  return arm;
+}
 function jellyfish(root, animation, details) {
-  const bellMaterial = material(0x9de1e6, true, {
+  const bellMaterial = material(0xb6d9df, true, {
     transparent: true,
-    opacity: 0.43,
-    roughness: 0.22,
+    opacity: 0.28,
+    roughness: 0.19,
     metalness: 0,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
-  const innerMaterial = material(0xe6bfde, false, {
+  const tissue = material(0xd8bbd2, false, {
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.56,
+    roughness: 0.42,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const filaments = material(0xcce1dc, true, {
+    transparent: true,
+    opacity: 0.45,
     roughness: 0.45,
     depthWrite: false,
   });
-  const tentacleMaterial = material(0xc2e3df, true, {
-    transparent: true,
-    opacity: 0.65,
-    roughness: 0.5,
-    depthWrite: false,
-  });
   const bellGroup = new THREE.Group();
-  bellGroup.position.y = 0.16;
+  bellGroup.position.y = 0.13;
   root.add(bellGroup);
-  const bell = mesh(
-    bellGroup,
-    new THREE.SphereGeometry(0.29, 36, 20, 0, Math.PI * 2, 0, Math.PI * 0.53),
-    bellMaterial,
-  );
-  bell.scale.y = 0.68;
-  const rim = mesh(
-    bellGroup,
-    new THREE.TorusGeometry(0.288, 0.009, 6, 48),
-    bellMaterial,
-    [0, -0.017, 0],
-  );
-  rim.rotation.x = Math.PI / 2;
+  // 浅い皿状の傘と波打つ縁。半球と太いリングの組合せをやめる。
+  const positions = [],
+    indices = [],
+    rings = 26,
+    sides = 72;
+  for (let r = 0; r <= rings; r++) {
+    const t = r / rings,
+      radius = 0.29 * t;
+    for (let j = 0; j <= sides; j++) {
+      const a = (j / sides) * Math.PI * 2;
+      const y =
+        0.112 * Math.sqrt(Math.max(0, 1 - t * t)) -
+        0.009 * Math.pow(t, 8) +
+        Math.sin(a * 16) * 0.0025 * Math.pow(t, 9);
+      positions.push(radius * Math.cos(a), y, radius * Math.sin(a));
+      if (r < rings && j < sides) {
+        const p = r * (sides + 1) + j,
+          q = p + sides + 1;
+        indices.push(p, q, p + 1, p + 1, q, q + 1);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const bell = mesh(bellGroup, geometry, bellMaterial);
+  bell.name = 'jelly-bell';
+  const rimPoints = Array.from({ length: 97 }, (_, i) => {
+    const a = (i / 96) * Math.PI * 2;
+    return [0.289 * Math.cos(a), -0.008 + Math.sin(a * 16) * 0.0025, 0.289 * Math.sin(a)];
+  });
+  curvedLine(bellGroup, rimPoints, filaments, 0.002, true);
   for (let i = 0; i < 4; i++) {
-    const theta = (i * Math.PI) / 2;
-    const points = [];
-    for (let j = 0; j < 12; j++) {
-      const a = (j / 11) * Math.PI * 1.7;
+    const theta = (i * Math.PI) / 2,
+      points = [];
+    for (let j = 0; j <= 24; j++) {
+      const a = (j / 24) * Math.PI * 1.65;
+      const u = 0.06 + Math.cos(a) * 0.038,
+        v = Math.sin(a) * 0.034;
       points.push([
-        Math.cos(theta) * 0.072 + Math.cos(a) * 0.043,
-        0.06,
-        Math.sin(theta) * 0.072 + Math.sin(a) * 0.043,
+        Math.cos(theta) * u - Math.sin(theta) * v,
+        0.073,
+        Math.sin(theta) * u + Math.cos(theta) * v,
       ]);
     }
-    details.push(curvedLine(bellGroup, points, innerMaterial, 0.006));
-  }
-  for (let i = 0; i < 24; i++) {
-    const theta = (i / 24) * Math.PI * 2;
-    const length = 0.18 + (i % 4) * 0.035;
-    const x = Math.cos(theta) * 0.272,
-      z = Math.sin(theta) * 0.272;
-    const points = [
-      [x, 0.14, z],
-      [x * 1.04, 0.05, z * 1.04],
-      [x * 0.96, 0.14 - length, z * 0.96],
-    ];
-    const tentacle = curvedLine(root, points, tentacleMaterial, 0.0021);
-    animation.tentacles.push({
-      mesh: tentacle,
-      original: tentacle.geometry.attributes.position.array.slice(),
-      phase: theta,
-      amplitude: 0.02,
-    });
-  }
-  for (let i = 0; i < 4; i++) {
-    const theta = (i / 4) * Math.PI * 2;
-    const x = Math.cos(theta) * 0.055,
-      z = Math.sin(theta) * 0.055;
-    const arm = curvedLine(
-      root,
-      [
-        [x, 0.16, z],
-        [x + 0.025, 0.03, z - 0.02],
-        [x - 0.025, -0.12, z + 0.018],
-        [x + 0.025, -0.25, z - 0.02],
-        [x, -0.38, z],
-      ],
-      innerMaterial,
-      0.014,
-    );
+    const organ = curvedLine(bellGroup, points, tissue, 0.004);
+    organ.name = 'gonad';
+    const arm = ribbonArm(bellGroup, tissue, theta);
+    arm.position.y = -0.13;
     animation.tentacles.push({
       mesh: arm,
       original: arm.geometry.attributes.position.array.slice(),
       phase: theta,
-      amplitude: 0.027,
+      amplitude: 0.025,
     });
+  }
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2,
+      length = 0.035 + (i % 5) * 0.009;
+    const points = Array.from({ length: 5 }, (_, j) => {
+      const t = j / 4,
+        r = 0.288 + Math.sin(t * 2) * 0.006;
+      return [Math.cos(a) * r, -0.009 - length * t, Math.sin(a) * r];
+    });
+    const thread = curvedLine(bellGroup, points, filaments, 0.00075);
+    animation.tentacles.push({
+      mesh: thread,
+      original: thread.geometry.attributes.position.array.slice(),
+      phase: a,
+      amplitude: 0.009,
+    });
+    if (i % 2) details.push(thread);
+  }
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2,
+      points = [];
+    for (let j = 0; j <= 12; j++) {
+      const t = 0.3 + (j / 12) * 0.68;
+      points.push([
+        0.29 * t * Math.cos(a),
+        0.112 * Math.sqrt(1 - t * t) - 0.001,
+        0.29 * t * Math.sin(a),
+      ]);
+    }
+    details.push(curvedLine(bellGroup, points, filaments, 0.00065));
   }
   animation.bell = bellGroup;
 }
 
 function manta(root, animation, details) {
-  const surface = material(0x385b69),
-    pale = material(0xd0d8cd),
-    dark = material(0x213d48, false);
-  torso(
-    root,
-    [
-      [-0.22, 0.018, 0.012],
-      [-0.1, 0.09, 0.025],
-      [0.03, 0.16, 0.05],
-      [0.15, 0.15, 0.057],
-      [0.25, 0.1, 0.035],
-      [0.28, 0.001, 0.001],
-    ],
-    0x385b69,
-    0xd0d8cd,
-  );
+  const surface = material(0x243943),
+    pale = material(0xd7ded5),
+    dark = material(0x121f27, false);
+  const profile = [
+    [-0.255, 0.01, 0.009],
+    [-0.15, 0.07, 0.024],
+    [-0.02, 0.148, 0.044],
+    [0.12, 0.165, 0.055],
+    [0.23, 0.118, 0.039],
+    [0.274, 0.088, 0.024],
+    [0.282, 0.001, 0.001],
+  ];
+  const body = torso(root, profile, 0x263943, 0xd9ded3);
+  // 肩の白斑を体表の頂点色に含め、動きから剥がれないようにする。
+  const pos = body.geometry.attributes.position,
+    color = body.geometry.attributes.color;
+  for (let i = 0; i < pos.count; i++) {
+    const z = pos.getZ(i),
+      x = Math.abs(pos.getX(i));
+    const shoulder =
+      THREE.MathUtils.smoothstep(z, 0.025, 0.085) *
+      (1 - THREE.MathUtils.smoothstep(z, 0.13, 0.205));
+    const strength =
+      shoulder *
+      THREE.MathUtils.smoothstep(pos.getY(i), 0.005, 0.035) *
+      THREE.MathUtils.smoothstep(x, 0.065 + (z - 0.12) ** 2 * 2, 0.145) *
+      0.55;
+    const c = new THREE.Color()
+      .fromBufferAttribute(color, i)
+      .lerp(new THREE.Color('#c0c9bf'), strength);
+    color.setXYZ(i, c.r, c.g, c.b);
+  }
   for (const side of [-1, 1]) {
-    const wing = new THREE.Group();
-    wing.position.x = side * 0.085;
-    root.add(wing);
-    fin(
-      wing,
+    const wing = fin(
+      root,
       [
-        [0, 0, 0.19],
-        [side * 0.18, 0.005, 0.08],
-        [side * 0.5, 0.012, -0.07],
-        [side * 0.48, 0.005, -0.12],
-        [side * 0.23, -0.01, -0.17],
-        [0, -0.01, -0.14],
+        [side * 0.105, 0.012, 0.2],
+        [side * 0.28, 0.014, 0.12],
+        [side * 0.59, 0.004, -0.025],
+        [side * 0.7, 0, -0.12],
+        [side * 0.57, -0.005, -0.12],
+        [side * 0.34, -0.008, -0.18],
+        [side * 0.12, -0.005, -0.19],
+        [side * 0.07, 0, -0.05],
       ],
       surface,
       'y',
-      0.014,
-    );
-    animation.fins.push({ group: wing, side, strength: 0.25 });
-    curvedLine(
-      root,
-      [
-        [side * 0.11, 0.015, 0.19],
-        [side * 0.14, 0.035, 0.3],
-        [side * 0.12, 0.025, 0.34],
-      ],
-      pale,
       0.017,
     );
-    for (let i = 0; i < 4; i++)
-      details.push(
-        curvedLine(
-          root,
-          [
-            [side * 0.04, -0.045, 0.12 - i * 0.03],
-            [side * 0.1, -0.041, 0.11 - i * 0.03],
-          ],
-          dark,
-          0.002,
-        ),
-      );
+    wing.name = 'manta-wing';
+    animation.wings.push({
+      mesh: wing,
+      original: wing.geometry.attributes.position.array.slice(),
+      side,
+    });
+    fin(
+      root,
+      [
+        [side * 0.105, 0.014, 0.2],
+        [side * 0.152, 0.023, 0.25],
+        [side * 0.17, 0.042, 0.34],
+        [side * 0.143, 0.04, 0.355],
+        [side * 0.12, 0.012, 0.285],
+        [side * 0.093, 0, 0.24],
+      ],
+      pale,
+      'x',
+      0.006,
+    );
+    for (let i = 0; i < 5; i++) {
+      const z = 0.12 - i * 0.031,
+        r = sampleSection(profile, z),
+        points = [];
+      for (let j = 0; j <= 8; j++) {
+        const x = side * (0.028 + j * 0.009);
+        points.push([
+          x,
+          -r.height * Math.sqrt(Math.max(0, 1 - (x / r.width) ** 2)) - 0.001,
+          z - 0.006 * Math.sin((j / 8) * Math.PI),
+        ]);
+      }
+      const gill = curvedLine(root, points, dark, 0.0013);
+      gill.name = 'gill-slit';
+    }
+    // 腹側の個体模様。裏面の白地に埋め込み、極小の球による突起は作らない。
+    details.push(
+      curvedLine(
+        root,
+        [
+          [side * 0.07, -0.041, -0.06],
+          [side * 0.082, -0.037, -0.08],
+        ],
+        dark,
+        0.003,
+      ),
+    );
   }
   eyes(
     root,
     [
-      [-0.143, 0.031, 0.145],
-      [0.143, 0.031, 0.145],
+      [-0.157, 0.019, 0.14],
+      [0.157, 0.019, 0.14],
     ],
-    0.009,
+    0.0065,
   );
-  curvedLine(
-    root,
-    [
-      [-0.075, -0.018, 0.25],
-      [0, -0.025, 0.272],
-      [0.075, -0.018, 0.25],
-    ],
-    dark,
-    0.003,
-  );
+  const mouth = ellipsoid(root, dark, [0, -0.003, 0.268], [0.073, 0.012, 0.004], 24);
+  mouth.name = 'manta-mouth';
   const tail = curvedLine(
     root,
     [
-      [0, 0, -0.15],
-      [0, -0.007, -0.35],
-      [0.018, -0.015, -0.65],
+      [0, 0, -0.23],
+      [0, -0.004, -0.43],
+      [0.008, -0.012, -0.73],
     ],
     surface,
-    0.006,
+    0.0034,
   );
   animation.tentacles.push({
     mesh: tail,
     original: tail.geometry.attributes.position.array.slice(),
     phase: 0,
-    amplitude: 0.008,
+    amplitude: 0.009,
   });
+  fin(
+    root,
+    [
+      [0, 0.02, -0.19],
+      [0, 0.063, -0.23],
+      [0, 0.008, -0.28],
+    ],
+    surface,
+    'x',
+    0.003,
+  );
 }
 
 /**
@@ -803,7 +893,15 @@ export function createCreature(id) {
   const object = new THREE.Group(),
     body = new THREE.Group();
   object.add(body);
-  const animation = { bodies: [], fins: [], tails: [], tentacles: [], spots: [], bell: null };
+  const animation = {
+    bodies: [],
+    fins: [],
+    tails: [],
+    tentacles: [],
+    spots: [],
+    wings: [],
+    bell: null,
+  };
   const details = [];
   if (id === 'great_white') buildGreatWhite(body, animation, details);
   else if (info.kind === 'shark') shark(body, id, animation, details);
@@ -848,7 +946,14 @@ export function createCreature(id) {
             : motion === 'air' || motion === 'landed'
               ? 4
               : 1.5;
-      phase += dt * frequency;
+      const speciesCadence = {
+        whale_shark: 0.72,
+        humpback: 0.65,
+        jellyfish: 0.65,
+        manta: 0.66,
+        zebra_shark: 0.8,
+      };
+      phase += dt * frequency * (speciesCadence[id] || 1);
       const tired = motion === 'tired';
       body.rotation.z = THREE.MathUtils.damp(body.rotation.z, tired ? -1.25 : 0, 3, dt);
       body.rotation.y =
@@ -893,12 +998,31 @@ export function createCreature(id) {
         tail.group.rotation[tail.axis] = Math.sin(phase * 2 + 1.4) * tail.strength * muscle;
         if (tail.followBody) {
           const z = tail.group.position.z;
-          tail.group.position.x = Math.sin(phase * 2 - z * 4) * bend(z) ** 2 * 0.025 * muscle;
+          const offset = Math.sin(phase * 2 - z * 4) * bend(z) ** 2 * 0.025 * muscle;
+          if (tail.axis === 'x') tail.group.position.y = offset;
+          else tail.group.position.x = offset;
         }
       }
       for (const entry of animation.fins)
         entry.group.rotation.z =
           Math.sin(phase + entry.side * 0.15) * entry.strength * entry.side * muscle;
+      for (const wing of animation.wings) {
+        const position = wing.mesh.geometry.attributes.position;
+        for (let i = 0; i < position.count; i++) {
+          const x = wing.original[i * 3],
+            y = wing.original[i * 3 + 1],
+            z = wing.original[i * 3 + 2];
+          const span = Math.max(0, (Math.abs(x) - 0.11) / 0.59);
+          position.setXYZ(
+            i,
+            x,
+            y + Math.sin(phase * 1.6 - span * 1.1) * span * span * 0.11 * muscle,
+            z,
+          );
+        }
+        position.needsUpdate = true;
+        wing.mesh.geometry.computeVertexNormals();
+      }
       for (const spot of animation.spots) {
         spot.position.copy(spot.userData.restPosition);
         spot.position.x +=

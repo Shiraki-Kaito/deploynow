@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addMarineSkin, finGeometry } from './marine-surface.js';
 
 // +Zが吻。寸法は全長約1.4の制作座標で、実測値ではなくゲーム画面向けの比率。
 const PROFILE = [
@@ -27,29 +28,9 @@ function surface(color, tintable = true) {
 
 // 形状とは独立した微細な濃淡。写真の貼り付けではなく編集色と重ねられる肌表現。
 function skinMaterial() {
-  const material = surface(0xffffff);
-  material.vertexColors = true;
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader =
-      'varying vec3 sharkSkinPosition;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nsharkSkinPosition=position;',
-      );
-    shader.fragmentShader =
-      'varying vec3 sharkSkinPosition;\n' +
-      shader.fragmentShader.replace(
-        '#include <roughnessmap_fragment>',
-        `
-      vec3 sp=sharkSkinPosition;
-      float grain=sin(sp.x*137.0+sin(sp.z*91.0))*sin(sp.y*173.0+sp.z*119.0);
-      diffuseColor.rgb *= 1.0+grain*0.025;
-      #include <roughnessmap_fragment>
-      roughnessFactor=clamp(roughnessFactor+grain*0.035,0.36,0.65);`,
-      );
-  };
-  material.customProgramCacheKey = () => 'great-white-skin-v1';
-  return material;
+  const skin = surface(0xffffff);
+  skin.vertexColors = true;
+  return addMarineSkin(skin);
 }
 
 function addMesh(parent, geometry, material, name) {
@@ -153,52 +134,9 @@ function bodySurface(root, skin) {
 }
 
 // 前縁に厚み、後縁と先端に薄さを持たせた閉じたひれ。中心への放射分割で板状の反射を防ぐ。
-function sculptedFin(parent, outline, axis, thickness, skin, name, paleBelow = false) {
-  const curve = new THREE.CatmullRomCurve3(
-    outline.map((p) => new THREE.Vector3(...p)),
-    true,
-    'centripetal',
-  );
-  const edge = curve.getPoints(48).slice(0, -1);
-  const center = edge.reduce((v, p) => v.add(p), new THREE.Vector3()).divideScalar(edge.length);
-  const positions = [],
-    colors = [],
-    indices = [],
-    rings = 5,
-    n = edge.length;
-  for (const side of [1, -1]) {
-    for (let ring = 0; ring <= rings; ring++) {
-      const t = ring / rings;
-      for (const p of edge) {
-        const point = center.clone().lerp(p, t);
-        point[axis] += side * thickness * Math.sqrt(Math.max(0, 1 - t * t));
-        positions.push(...point.toArray());
-        const color = paleBelow && side < 0 ? bellyColor : topColor;
-        colors.push(color.r, color.g, color.b);
-      }
-    }
-  }
-  const stride = (rings + 1) * n;
-  for (let side = 0; side < 2; side++)
-    for (let r = 0; r < rings; r++)
-      for (let j = 0; j < n; j++) {
-        const a = side * stride + r * n + j,
-          b = side * stride + r * n + ((j + 1) % n),
-          c = a + n,
-          d = b + n;
-        if (side === 0) indices.push(a, c, b, b, c, d);
-        else indices.push(a, b, c, b, d, c);
-      }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  const material = skin.clone();
-  material.onBeforeCompile = skin.onBeforeCompile;
-  material.customProgramCacheKey = skin.customProgramCacheKey;
-  material.userData = { petTint: true };
-  // 左右鏡像のひれでも両面を描き、厚みは上の形状で表す。
+function sculptedFin(parent, outline, axis, thickness, skin, name) {
+  const geometry = finGeometry(outline, axis, thickness, topColor);
+  const material = addMarineSkin(skin.clone());
   material.side = THREE.DoubleSide;
   return addMesh(parent, geometry, material, name);
 }

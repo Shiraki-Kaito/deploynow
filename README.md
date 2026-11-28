@@ -40,6 +40,8 @@ npm run build
 
 公開先はロリポップ！デプロイナウ、構成はAstro + Node.jsです。公開環境では **外部PostgreSQLの `DATABASE_URL` が必要** です。ファイル保存で本番公開したように見せないため、未設定の本番APIは保存処理を停止します。接続文字列はデプロイナウの環境変数へ設定し、Gitやチャットへ貼り付けないでください。
 
+具体的な設定は [docs/DEPLOY.md](docs/DEPLOY.md) を参照してください。`node scripts/check-production.mjs` で、DB未設定の本番ビルドが保存を拒否することを検証できます。
+
 本番ビルドを独立したローカルデータで確認する場合のみ、次の設定を使えます。
 
 ```powershell

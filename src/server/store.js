@@ -5,6 +5,7 @@ import pg from 'pg';
 let queue = Promise.resolve();
 let pool;
 const DATA_FILE = path.resolve(process.env.OCEAN_DATA_FILE || 'data/ocean.json');
+const IS_PRODUCTION = import.meta.env?.PROD === true || process.env.NODE_ENV === 'production';
 export function storageKind() {
   return process.env.DATABASE_URL ? 'postgres' : 'file';
 }
@@ -15,12 +16,21 @@ async function database() {
     max: 5,
     connectionTimeoutMillis: 10000,
   });
-  await next.query(
-    'CREATE TABLE IF NOT EXISTS ocean_state (id integer PRIMARY KEY CHECK (id=1), payload jsonb NOT NULL)',
-  );
-  await next.query(
-    'INSERT INTO ocean_state (id,payload) VALUES (1,\'{"owners":{}}\'::jsonb) ON CONFLICT DO NOTHING',
-  );
+  try {
+    // Supabaseの公開Data APIと分離し、所有者情報はサーバー接続だけで扱う。
+    await next.query('CREATE SCHEMA IF NOT EXISTS ocean_private');
+    await next.query('REVOKE ALL ON SCHEMA ocean_private FROM PUBLIC');
+    await next.query(
+      'CREATE TABLE IF NOT EXISTS ocean_private.ocean_state (id integer PRIMARY KEY CHECK (id=1), payload jsonb NOT NULL)',
+    );
+    await next.query('REVOKE ALL ON ocean_private.ocean_state FROM PUBLIC');
+    await next.query(
+      'INSERT INTO ocean_private.ocean_state (id,payload) VALUES (1,\'{"owners":{}}\'::jsonb) ON CONFLICT DO NOTHING',
+    );
+  } catch (error) {
+    await next.end();
+    throw error;
+  }
   pool = next;
   return pool;
 }
@@ -32,11 +42,13 @@ export function transact(change) {
       try {
         await connection.query('BEGIN');
         const { rows } = await connection.query(
-          'SELECT payload FROM ocean_state WHERE id=1 FOR UPDATE',
+          'SELECT payload FROM ocean_private.ocean_state WHERE id=1 FOR UPDATE',
         );
         const state = rows[0].payload;
         const result = await change(state);
-        await connection.query('UPDATE ocean_state SET payload=$1 WHERE id=1', [state]);
+        await connection.query('UPDATE ocean_private.ocean_state SET payload=$1 WHERE id=1', [
+          state,
+        ]);
         await connection.query('COMMIT');
         return result;
       } catch (error) {
@@ -46,7 +58,7 @@ export function transact(change) {
         connection.release();
       }
     }
-    if (process.env.NODE_ENV === 'production' && process.env.ALLOW_LOCAL_STORE !== '1')
+    if (IS_PRODUCTION && process.env.ALLOW_LOCAL_STORE !== '1')
       throw new Error('本番の保存先 DATABASE_URL が未設定です。');
     let state;
     try {

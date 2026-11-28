@@ -706,7 +706,7 @@ body[data-choosing='true'] > .greeting {
     margin-bottom: 3px;
   }
 }
-@media (max-height: 600px) and (min-width: 651px) {
+@media (max-height: 600px) {
   .picker-heading {
     top: 18px;
   }
@@ -723,6 +723,9 @@ body[data-choosing='true'] > .greeting {
   }
   .picker-title-row h2 {
     font-size: 21px;
+  }
+  .picker-swim {
+    display: flex;
   }
   .picker-arrow {
     top: 31%;

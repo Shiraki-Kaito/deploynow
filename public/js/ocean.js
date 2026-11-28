@@ -325,7 +325,13 @@ export function createOcean(container, initialPet) {
     if (!actor) return;
     if (browsing) {
       actor.setMotion('swim');
-      holder.position.lerp(new THREE.Vector3(0, 0.65, 1.05), 1 - Math.exp(-dt * 4));
+      // 選択中は種の全体像を優先し、個体の大きさは編集画面で反映する。
+      const compact = innerHeight < 600;
+      holder.scale.setScalar((compact ? 1 : 1.65) / actor.length);
+      holder.position.lerp(
+        new THREE.Vector3(0, compact ? 1.15 : 0.65, 1.05),
+        1 - Math.exp(-dt * 4),
+      );
       desiredRotation.setFromAxisAngle(yAxis, pet.species === 'manta' ? -0.25 : -0.95);
       if (pet.species === 'manta')
         desiredRotation.multiply(new THREE.Quaternion().setFromAxisAngle(xAxis, 0.3));
@@ -587,7 +593,10 @@ export function createOcean(container, initialPet) {
       controls.enabled = !value;
       clearFood();
       resetView();
-      if (!value && actor) greet();
+      if (!value && actor) {
+        holder.scale.setScalar((1.65 / actor.length) * pet.size);
+        greet();
+      }
     },
     setNeighbors,
     setEnvironment,

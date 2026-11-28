@@ -128,16 +128,19 @@ function ornament(type) {
   // 接地部分に柔らかな影を置く。光源シャドウマップを増やさず、浮いて見えるのを防ぐ。
   const shadowSize = 32,
     pixels = new Uint8Array(shadowSize * shadowSize * 4);
+  // 岩は面積の広い底に影が隠れやすい。輪郭の外へ柔らかな接地影を残す。
+  const shadowDiameter = DECOR_TYPES[type].radius * (type === 'rock' ? 2.2 : 1.4);
+  const shadowOpacity = type === 'rock' ? 140 : 90;
   for (let y = 0; y < shadowSize; y++)
     for (let x = 0; x < shadowSize; x++) {
       const radius = Math.hypot(((x + 0.5) / shadowSize) * 2 - 1, ((y + 0.5) / shadowSize) * 2 - 1),
         offset = (y * shadowSize + x) * 4;
-      pixels[offset + 3] = Math.round(Math.pow(Math.max(0, 1 - radius), 2) * 90);
+      pixels[offset + 3] = Math.round(Math.pow(Math.max(0, 1 - radius), 2) * shadowOpacity);
     }
   const texture = new THREE.DataTexture(pixels, shadowSize, shadowSize);
   texture.needsUpdate = true;
   const shadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(DECOR_TYPES[type].radius * 1.4, DECOR_TYPES[type].radius * 1.4),
+    new THREE.PlaneGeometry(shadowDiameter, shadowDiameter),
     new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }),
   );
   shadow.rotation.x = -Math.PI / 2;

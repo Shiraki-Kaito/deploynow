@@ -64,7 +64,8 @@ test('揺れる海藻を含む実形状が回避用の円柱に収まる', () =>
       tank.update(time);
       scene.updateMatrixWorld(true);
       scene.traverse((part) => {
-        if (!part.isMesh) return;
+        // 底砂に描く影は物体ではなく、回避対象にも選択対象にも含めない。
+        if (!part.isMesh || part.userData.contactShadow) return;
         const vertices = part.geometry.attributes.position;
         for (let i = 0; i < vertices.count; i++) {
           const p = new THREE.Vector3()

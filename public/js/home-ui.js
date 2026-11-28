@@ -69,6 +69,8 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
     getOcean().setAdultPreview(false);
     getOcean().setEnvironment(homeEnvironment(getState().pet));
   });
+  $('tank-focus-pet').onclick = () => getOcean().focusPet();
+  $('tank-focus-home').onclick = () => getOcean().resetView();
   $('tank-call').onclick = () => getOcean().previewReaction('call');
   $('tank-feed').onclick = () => getOcean().previewReaction('feed');
   $('tank-adult-preview').onchange = () =>
@@ -132,7 +134,7 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
           ? `帰宅まで約${minutes}分`
           : `${pet.journey.destination}まで約${minutes}分。その後、水槽へ帰ります。`;
       $('return-home').hidden = pet.phase === 'returning';
-      for (const id of ['call', 'feed', 'photo']) $(id).disabled = !home;
+      for (const id of ['call', 'feed', 'photo', 'follow-pet']) $(id).disabled = !home;
       $('world-home').textContent = pet.home.name;
       $('world-current').textContent = home ? `${pet.home.name}の水槽` : pet.sea.name;
       $('world-target').textContent = home ? '水槽で休憩中' : pet.journey.destination;

@@ -1,5 +1,6 @@
+import { createAquariumLighting } from './aquarium-lighting.js';
 import { createTank } from './tank.js';
-import { decorationsFor } from './tank-layout.js';
+import { decorationsFor, TANK_FLOOR } from './tank-layout.js';
 import { TankNavigation, bodyEnvelope, advanceAlongRoute, distance3 } from './tank-navigation.js';
 import { previewBounds, swimmingBounds } from './framing.js';
 import * as THREE from 'three';
@@ -27,15 +28,23 @@ export function createOcean(container, initialPet) {
   controls.maxDistance = 8;
   controls.minPolarAngle = Math.PI * 0.34;
   controls.maxPolarAngle = Math.PI * 0.55;
+  let followPet = false;
   let homeViewDistance = 5.1,
     homeViewHeight = -0.05;
   function resetView() {
+    followPet = false;
+    document.body.classList.remove('following-pet');
+    $('follow-pet')?.setAttribute('aria-pressed', 'false');
+    if ($('follow-pet')) $('follow-pet').textContent = 'うちの子に寄る';
+    $('tank-focus-pet')?.setAttribute('aria-pressed', 'false');
+    $('tank-focus-home')?.setAttribute('aria-pressed', 'true');
     camera.position.set(0, homeViewHeight + 0.55, homeViewDistance);
     controls.target.set(0, homeViewHeight, 0);
     controls.update();
   }
   resetView();
-  scene.add(new THREE.HemisphereLight(0xc3f6ff, 0x20535e, 2.3));
+  const ambient = new THREE.HemisphereLight(0xc3f6ff, 0x20535e, 2.3);
+  scene.add(ambient);
   const sun = new THREE.DirectionalLight(0xffe1b5, 3.5);
   sun.position.set(-3, 7, 4);
   scene.add(sun);
@@ -54,13 +63,18 @@ export function createOcean(container, initialPet) {
   for (let i = 0; i < vertices.count; i++) {
     const x = vertices.getX(i),
       z = vertices.getZ(i);
-    vertices.setY(i, -1.75 + Math.sin(x * 0.7 + z * 0.3) * 0.12 + Math.sin(z * 0.65) * 0.17);
+    // 飾りを置ける底面は平らにする。外側だけ砂のうねりへ滑らかにつなぐ。
+    const outside = Math.max(0, Math.abs(x) - 4.2, Math.abs(z + 1.7) - 4);
+    const dunes = Math.sin(x * 0.7 + z * 0.3) * 0.12 + Math.sin(z * 0.65) * 0.17;
+    vertices.setY(i, TANK_FLOOR + dunes * THREE.MathUtils.smoothstep(outside, 0, 2));
   }
   floorGeometry.computeVertexNormals();
-  const causticUniform = { value: 0 };
+  const causticUniform = { value: 0 },
+    causticStrength = { value: 1 };
   const floorMaterial = new THREE.MeshStandardMaterial({ color: 0x719e91, roughness: 1 });
   floorMaterial.onBeforeCompile = (shader) => {
     shader.uniforms.oceanTime = causticUniform;
+    shader.uniforms.causticStrength = causticStrength;
     shader.vertexShader =
       'varying vec3 seaPosition;\n' +
       shader.vertexShader.replace(
@@ -68,14 +82,14 @@ export function createOcean(container, initialPet) {
         '#include <begin_vertex>\nseaPosition=position;',
       );
     shader.fragmentShader =
-      'uniform float oceanTime; varying vec3 seaPosition;\n' +
+      'uniform float oceanTime; uniform float causticStrength; varying vec3 seaPosition;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
     float a=sin(seaPosition.x*3.8+sin(seaPosition.z*2.2+oceanTime*.34));
     float b=sin(seaPosition.z*4.3+sin(seaPosition.x*2.5-oceanTime*.28));
     float lightBand=pow(max(0.0,1.0-abs(a+b)*.7),15.0);
-    diffuseColor.rgb*=0.82+0.38*lightBand;
+    diffuseColor.rgb*=0.9+0.3*lightBand*causticStrength;
   `,
       );
   };
@@ -138,7 +152,9 @@ export function createOcean(container, initialPet) {
     weeds.push({ group, phase: Math.random() * 6 });
   }
   // 透明な光の柱と水中の粒子で、ゲームらしい奥行きを作る。
+  const rayStrength = { value: 1 };
   const rayMaterial = new THREE.ShaderMaterial({
+    uniforms: { lightStrength: rayStrength },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -146,7 +162,7 @@ export function createOcean(container, initialPet) {
     vertexShader:
       'varying vec2 rayUv; void main(){rayUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:
-      'varying vec2 rayUv; void main(){float a=pow(sin(rayUv.x*3.14159),3.0)*sin(rayUv.y*3.14159)*0.055;gl_FragColor=vec4(0.64,0.93,0.87,a);}',
+      'uniform float lightStrength; varying vec2 rayUv; void main(){float a=pow(sin(rayUv.x*3.14159),3.0)*sin(rayUv.y*3.14159)*0.055;gl_FragColor=vec4(0.64,0.93,0.87,a*lightStrength);}',
   });
   for (let i = 0; i < 7; i++) {
     const ray = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 12), rayMaterial);
@@ -173,6 +189,16 @@ export function createOcean(container, initialPet) {
     }),
   );
   scene.add(particles);
+  const lighting = createAquariumLighting({
+    scene,
+    sun,
+    ambient,
+    fill,
+    rim,
+    rays: rayStrength,
+    caustics: causticStrength,
+    renderer,
+  });
 
   const holder = new THREE.Group();
   const petStage = new THREE.Group();
@@ -542,6 +568,7 @@ export function createOcean(container, initialPet) {
       return;
     }
     if (!holder.visible) {
+      if (followPet) resetView();
       clearFood();
       tapRipple.material.opacity = 0;
       tapUntil = 0;
@@ -672,7 +699,16 @@ export function createOcean(container, initialPet) {
     const dt = Math.min(MAX_FRAME_SECONDS, timer.getDelta());
     elapsed += dt;
     tank.update(elapsed);
+    lighting.update(dt);
     updatePet(dt);
+    if (followPet && holder.visible && !browsing) {
+      const shift = holder.position
+        .clone()
+        .sub(controls.target)
+        .multiplyScalar(1 - Math.exp(-dt * 3));
+      controls.target.add(shift);
+      camera.position.add(shift);
+    }
     causticUniform.value = elapsed;
     for (const [id, neighbor] of nearbyActors) {
       neighbor.actor.update(dt);
@@ -691,10 +727,31 @@ export function createOcean(container, initialPet) {
     controls.update();
     renderer.render(scene, camera);
   });
+  function focusPet() {
+    if (!actor || !navigation) return;
+    followPet = true;
+    document.body.classList.add('following-pet');
+    $('follow-pet').setAttribute('aria-pressed', 'true');
+    $('follow-pet').textContent = '追いかけ中';
+    $('tank-focus-pet').setAttribute('aria-pressed', 'true');
+    $('tank-focus-home').setAttribute('aria-pressed', 'false');
+    const fraction = editing && innerWidth >= 650 ? 0.64 : 0.9;
+    const distance = Math.max(
+      2.6,
+      navigation.body.radius /
+        (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * fraction * 0.8),
+    );
+    controls.maxDistance = Math.max(controls.maxDistance, distance + 2);
+    controls.target.copy(holder.position);
+    camera.position.copy(holder.position).add(new THREE.Vector3(0, 0.35, distance));
+    controls.update();
+  }
   function resize() {
     pickerLayout = null;
     if (editing && innerWidth < 650) {
       camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.22, innerWidth, innerHeight);
+    } else if (editing) {
+      camera.setViewOffset(innerWidth, innerHeight, innerWidth * 0.15, 0, innerWidth, innerHeight);
     } else {
       camera.clearViewOffset();
     }
@@ -715,6 +772,7 @@ export function createOcean(container, initialPet) {
   };
   $('feed').onclick = feed;
   $('reset').onclick = resetView;
+  $('follow-pet').onclick = () => (followPet ? resetView() : focusPet());
   let pointerStart = null;
   renderer.domElement.addEventListener('pointerdown', (e) => {
     pointerStart = { x: e.clientX, y: e.clientY };
@@ -824,15 +882,10 @@ export function createOcean(container, initialPet) {
     const config = value.home;
     tank.show(!browsing);
     if (config) tank.set(config);
-    scene.background.setHex(palette[0]);
-    scene.fog.color.setHex(palette[0]);
+    lighting.set(config?.light ?? 'day', palette[0]);
     floorMaterial.color.setHex(
       config ? { pearl: 0xa0c2bd, gold: 0xb5a87c, dark: 0x405c66 }[config.sand] : palette[1],
     );
-    sun.color.setHex(
-      config?.light === 'sunset' ? 0xffb58d : config?.light === 'moon' ? 0x8cbfe8 : 0xffe1b5,
-    );
-    sun.intensity = config?.light === 'moon' ? 1.5 : 3.5;
     for (const rock of rocks) rock.visible = !config;
     for (const weed of weeds) {
       weed.group.visible = !config && value.sea.biome !== 'polar';
@@ -893,6 +946,7 @@ export function createOcean(container, initialPet) {
       if (actor) holder.scale.setScalar((2.15 / actor.length) * visualSize());
       configureNavigation();
     },
+    focusPet,
     previewReaction(kind) {
       if (kind === 'feed') feed();
       else greet();
@@ -902,6 +956,7 @@ export function createOcean(container, initialPet) {
     resetView,
     setEditing(value) {
       editing = value;
+      if (!value && followPet) resetView();
       resize();
     },
     setActive(value) {

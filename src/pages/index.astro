@@ -88,7 +88,7 @@
     </section>
     <footer>
       <span id="connection-status">ドラッグで見回す · スクロールで近づく</span
-      ><button id="reset">視点を戻す</button>
+      ><div class="view-actions"><button id="follow-pet" aria-pressed="false">うちの子に寄る</button><button id="reset">視点を戻す</button></div>
     </footer>
     <section id="species-picker" aria-label="うちの子を選ぶ" aria-roledescription="カルーセル" tabindex="-1" hidden>
       <div class="picker-heading">
@@ -187,6 +187,7 @@
             <p class="note">置き換えた配置も「配置を戻す」で取り消せます。</p>
           </section>
           <section id="tank-swim-panel" role="tabpanel" aria-labelledby="tab-swim" hidden>
+            <div class="decor-toolbar"><button type="button" id="tank-focus-pet">うちの子に寄る</button><button type="button" id="tank-focus-home">水槽全体を見る</button></div>
             <label class="adult-preview"><input type="checkbox" id="tank-adult-preview" /> 成長後の大きさで確認</label>
             <p id="tank-space-status" class="note" role="status"></p>
             <div class="decor-toolbar"><button type="button" id="tank-call">呼んで確認</button><button type="button" id="tank-feed">ごはんで確認</button></div>

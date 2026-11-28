@@ -1281,3 +1281,52 @@ body[data-choosing='true'] > #away-card {
     height: 190px;
   }
 }
+
+#tank-focus-pet[aria-pressed='true'],
+#tank-focus-home[aria-pressed='true'] {
+  border-color: #e7f8c9;
+  box-shadow: inset 0 0 0 1px #e7f8c9;
+}
+
+.view-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#follow-pet {
+  border: 1px solid #92cfc76b;
+  border-radius: 20px;
+  padding: 8px 14px;
+  background: #073e5366;
+}
+#follow-pet[aria-pressed='true'] {
+  color: #eaffc9;
+  border-color: #d0e9a5;
+}
+#follow-pet:disabled {
+  opacity: 0.45;
+}
+@media (max-width: 650px) {
+  footer #connection-status {
+    max-width: 90px;
+  }
+  .view-actions {
+    gap: 2px;
+  }
+  .view-actions button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  #follow-pet {
+    padding: 8px 10px;
+  }
+}
+
+.tank-editing .view-actions {
+  visibility: hidden;
+}
+@media (max-width: 650px) {
+  .following-pet:not(.tank-editing) .greeting {
+    top: 60%;
+  }
+}

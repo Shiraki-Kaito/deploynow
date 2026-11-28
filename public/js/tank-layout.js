@@ -7,6 +7,14 @@ export const DECOR_TYPES = {
   kelp: { name: '海藻', radius: 0.6, height: 1.6, color: '#79bca6' },
 };
 export const LAYOUT_BOUNDS = { minX: -2.8, maxX: 2.8, minZ: -4, maxZ: 0.6 };
+/** 元の配置からの移動量を適用し、水槽の配置範囲へ収める。 */
+export function translatedDecoration(item, deltaX, deltaZ) {
+  const bounded = (value, min, max) => Math.round(Math.max(min, Math.min(max, value)) * 100) / 100;
+  return {
+    x: bounded(item.x + deltaX, LAYOUT_BOUNDS.minX, LAYOUT_BOUNDS.maxX),
+    z: bounded(item.z + deltaZ, LAYOUT_BOUNDS.minZ, LAYOUT_BOUNDS.maxZ),
+  };
+}
 export function validateDecorations(input) {
   if (!Array.isArray(input) || input.length > MAX_DECORATIONS)
     throw new Error(`飾りは${MAX_DECORATIONS}個まで置けます。`);

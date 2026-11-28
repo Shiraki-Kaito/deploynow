@@ -6,12 +6,13 @@ export const homeEnvironment = (pet) => ({ ...pet, sea: seaDescription(pet.home.
 
 /** 水槽設定の編集・保存と、成長および不在表示を担当する。 */
 export function createHomeUI({ getState, getOcean, request, accept, showWorld }) {
-  let savedDraft = null;
+  let savedDraft = null,
+    saving = false;
+  const isDirty = () => JSON.stringify(draft()) !== savedDraft;
   const preview = () => {
     const pet = getState().pet;
     getOcean().setEnvironment(homeEnvironment({ ...pet, home: { ...pet.home, ...draft() } }));
-    $('tank-save-status').textContent =
-      JSON.stringify(draft()) === savedDraft ? '保存済みの水槽' : '未保存の変更があります';
+    $('tank-save-status').textContent = isDirty() ? '未保存の変更があります' : '保存済みの水槽';
   };
   const editor = createTankEditor(preview, (id) => getOcean()?.highlightDecoration(id));
   function selectTab(name) {
@@ -61,7 +62,25 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
     document.body.classList.add('tank-editing');
     getOcean().setEditing(true);
   };
-  $('close-tank').onclick = () => $('tank-dialog').close();
+  function requestClose() {
+    if (saving) return;
+    if (isDirty()) $('tank-close-dialog').showModal();
+    else $('tank-dialog').close();
+  }
+  $('close-tank').onclick = requestClose;
+  $('tank-dialog').addEventListener('cancel', (event) => {
+    event.preventDefault();
+    requestClose();
+  });
+  $('tank-close-continue').onclick = () => $('tank-close-dialog').close();
+  $('tank-close-discard').onclick = () => {
+    $('tank-close-dialog').close();
+    $('tank-dialog').close();
+  };
+  $('tank-close-save').onclick = () => {
+    $('tank-close-dialog').close();
+    $('tank-form').requestSubmit();
+  };
   $('tank-dialog').addEventListener('close', () => {
     document.body.classList.remove('tank-editing');
     getOcean().highlightDecoration(null);
@@ -83,7 +102,15 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
   };
   $('tank-form').onsubmit = async (event) => {
     event.preventDefault();
+    if (saving) return;
+    saving = true;
+    $('tank-form').setAttribute('aria-busy', 'true');
+    document.querySelector('.tank-editor-content').inert = true;
+    document.querySelector('.tank-editor-head').inert = true;
+    $('tank-save-status').textContent = '水槽を保存しています…';
+    $('tank-error').textContent = '';
     $('save-tank').disabled = true;
+    $('close-tank').disabled = true;
     try {
       await accept(
         await request('home', 'PATCH', { revision: getState().pet.revision, ...draft() }),
@@ -92,7 +119,13 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
     } catch (error) {
       $('tank-error').textContent = error.message;
     } finally {
+      saving = false;
+      $('tank-form').setAttribute('aria-busy', 'false');
+      document.querySelector('.tank-editor-content').inert = false;
+      document.querySelector('.tank-editor-head').inert = false;
+      if ($('tank-dialog').open) $('tank-save-status').textContent = '未保存の変更があります';
       $('save-tank').disabled = false;
+      $('close-tank').disabled = false;
     }
   };
   $('go-explore').onclick = showWorld;

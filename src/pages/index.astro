@@ -197,6 +197,13 @@
         <div class="tank-editor-footer"><p id="tank-error" class="error" role="status"></p><span id="tank-save-status" role="status">保存済みの水槽</span><button id="save-tank" class="save">保存して閉じる</button></div>
       </form>
     </dialog>
+    <dialog id="tank-close-dialog" aria-labelledby="tank-close-title">
+      <h2 id="tank-close-title">水槽の変更を保存しますか？</h2>
+      <p>いまの配置・砂・照明には、まだ保存していない変更があります。</p>
+      <button type="button" id="tank-close-save" class="save">保存して閉じる</button>
+      <button type="button" id="tank-close-continue">編集を続ける</button>
+      <button type="button" id="tank-close-discard" class="text-button">変更を破棄して閉じる</button>
+    </dialog>
     <dialog id="preferences">
       <form id="pet-form">
         <div class="dialog-head">

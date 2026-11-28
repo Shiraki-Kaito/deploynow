@@ -1,5 +1,11 @@
 import { createLayoutHistory } from './layout-history.js';
-import { DECOR_TYPES, MAX_DECORATIONS, decorationsFor, LAYOUT_BOUNDS } from './tank-layout.js';
+import {
+  DECOR_TYPES,
+  MAX_DECORATIONS,
+  decorationsFor,
+  LAYOUT_BOUNDS,
+  translatedDecoration,
+} from './tank-layout.js';
 const $ = (id) => document.getElementById(id);
 const round = (value) => Math.round(value * 100) / 100;
 
@@ -8,7 +14,8 @@ export function createTankEditor(onChange, onSelection = () => {}) {
   let items = [],
     selected = null,
     dragging = null,
-    dragStart = null;
+    dragStart = null,
+    dragOrigin = null;
   const map = $('tank-map');
   const history = createLayoutHistory();
   let sliderEditing = false;
@@ -144,6 +151,7 @@ export function createTankEditor(onChange, onSelection = () => {}) {
     if (!button) return;
     event.preventDefault();
     selected = button.dataset.id;
+    dragOrigin = { ...selectedItem(), clientX: event.clientX, clientY: event.clientY };
     dragStart = structuredClone(snapshot());
     dragging = event.pointerId;
     map.setPointerCapture(event.pointerId);
@@ -151,29 +159,27 @@ export function createTankEditor(onChange, onSelection = () => {}) {
   });
   map.addEventListener('pointermove', (event) => {
     if (dragging !== event.pointerId) return;
+    const item = selectedItem(),
+      rect = map.getBoundingClientRect();
+    const next = translatedDecoration(
+      dragOrigin,
+      ((event.clientX - dragOrigin.clientX) / rect.width) *
+        (LAYOUT_BOUNDS.maxX - LAYOUT_BOUNDS.minX),
+      ((event.clientY - dragOrigin.clientY) / rect.height) *
+        (LAYOUT_BOUNDS.maxZ - LAYOUT_BOUNDS.minZ),
+    );
+    if (item.x === next.x && item.z === next.z) return;
     if (dragStart) {
       history.remember(dragStart);
       dragStart = null;
     }
-    const item = selectedItem(),
-      rect = map.getBoundingClientRect();
-    item.x = round(
-      Math.max(
-        LAYOUT_BOUNDS.minX,
-        Math.min(LAYOUT_BOUNDS.maxX, ((event.clientX - rect.left) / rect.width) * 5.6 - 2.8),
-      ),
-    );
-    item.z = round(
-      Math.max(
-        LAYOUT_BOUNDS.minZ,
-        Math.min(LAYOUT_BOUNDS.maxZ, ((event.clientY - rect.top) / rect.height) * 4.6 - 4),
-      ),
-    );
+    Object.assign(item, next);
     changed();
   });
   const stop = () => {
     dragging = null;
     dragStart = null;
+    dragOrigin = null;
   };
   map.addEventListener('pointerup', stop);
   map.addEventListener('pointercancel', stop);
@@ -191,9 +197,10 @@ export function createTankEditor(onChange, onSelection = () => {}) {
     event.preventDefault();
     selected = button.dataset.id;
     const item = selectedItem();
+    const next = translatedDecoration(item, move[0], move[1]);
+    if (item.x === next.x && item.z === next.z) return;
     remember();
-    item.x = round(Math.max(LAYOUT_BOUNDS.minX, Math.min(LAYOUT_BOUNDS.maxX, item.x + move[0])));
-    item.z = round(Math.max(LAYOUT_BOUNDS.minZ, Math.min(LAYOUT_BOUNDS.maxZ, item.z + move[1])));
+    Object.assign(item, next);
     changed();
     map.querySelector(`[data-id="${selected}"]`).focus();
   });

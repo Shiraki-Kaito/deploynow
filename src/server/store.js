@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import path from 'node:path';
 import pg from 'pg';
+import { databaseTlsOptions } from './database-tls.js';
 
 let queue = Promise.resolve();
 let pool;
@@ -21,9 +22,8 @@ export function databaseConnectionString(connectionString, password) {
 async function database() {
   if (pool) return pool;
   const next = new pg.Pool({
-    connectionString: databaseConnectionString(
-      process.env.DATABASE_URL,
-      process.env.DATABASE_PASSWORD,
+    ...databaseTlsOptions(
+      databaseConnectionString(process.env.DATABASE_URL, process.env.DATABASE_PASSWORD),
     ),
     max: 5,
     connectionTimeoutMillis: 10000,

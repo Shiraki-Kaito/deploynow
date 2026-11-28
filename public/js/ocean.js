@@ -23,6 +23,8 @@ export function createOcean(container, initialPet) {
   scene.background = new THREE.Color(0x167e98);
   scene.fog = new THREE.FogExp2(0x16839c, 0.075);
   const camera = new THREE.PerspectiveCamera(43, 1, 0.05, 65);
+  let visibleViewWidth = innerWidth,
+    visibleViewHeight = innerHeight;
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.enablePan = false;
@@ -727,8 +729,15 @@ export function createOcean(container, initialPet) {
     $('follow-pet').textContent = '追いかけ中';
     $('tank-focus-pet').setAttribute('aria-pressed', 'true');
     $('tank-focus-home').setAttribute('aria-pressed', 'false');
-    const fraction = editing && innerWidth >= 650 ? 0.64 : 0.9;
-    const distance = followingDistance(navigation.body, camera.fov, camera.aspect, fraction);
+    const fraction = (visibleViewWidth / innerWidth) * 0.9;
+    const heightFraction = (visibleViewHeight / innerHeight) * 0.78;
+    const distance = followingDistance(
+      navigation.body,
+      camera.fov,
+      camera.aspect,
+      fraction,
+      heightFraction,
+    );
     controls.minDistance = Math.min(2.6, distance);
     controls.maxDistance = Math.max(controls.maxDistance, distance + 2);
     controls.target.copy(holder.position);
@@ -737,13 +746,27 @@ export function createOcean(container, initialPet) {
   }
   function resize() {
     pickerLayout = null;
-    if (editing && innerWidth < 650) {
-      camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.22, innerWidth, innerHeight);
-    } else if (editing) {
-      camera.setViewOffset(innerWidth, innerHeight, innerWidth * 0.15, 0, innerWidth, innerHeight);
+    visibleViewWidth = innerWidth;
+    visibleViewHeight = innerHeight;
+    if (editing) {
+      const panel = $('tank-dialog').getBoundingClientRect(),
+        previewGap = 16;
+      if (innerWidth < 650) visibleViewHeight = Math.max(1, panel.top - previewGap);
+      else visibleViewWidth = Math.max(1, panel.left - previewGap);
+      // パネルの実寸から、残った水槽領域の中央へ魚を置く。
+      camera.setViewOffset(
+        innerWidth,
+        innerHeight,
+        (innerWidth - visibleViewWidth) / 2,
+        (innerHeight - visibleViewHeight) / 2,
+        innerWidth,
+        innerHeight,
+      );
     } else {
       camera.clearViewOffset();
     }
+    document.body.style.setProperty('--tank-preview-width', `${visibleViewWidth}px`);
+    document.body.style.setProperty('--tank-preview-height', `${visibleViewHeight}px`);
     camera.aspect = innerWidth / innerHeight;
     camera.fov = innerWidth < 650 ? 52 : 43;
     camera.updateProjectionMatrix();

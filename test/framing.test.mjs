@@ -37,3 +37,28 @@ test('選択画面の寸法と中心は、直前の遊泳位置や表示倍率�
   model.geometry.dispose();
   model.material.dispose();
 });
+
+test('縦に長い生きものもスマートフォンの編集パネルより上に収まる', () => {
+  const body = { radius: 0.6, halfHeight: 0.6 };
+  const availableHeight = 402;
+  const camera = new THREE.PerspectiveCamera(52, 390 / 844, 0.05, 65);
+  camera.setViewOffset(390, 844, 0, (844 - availableHeight) / 2, 390, 844);
+  camera.position.set(
+    0,
+    0.35,
+    followingDistance(body, 52, 390 / 844, 0.9, (availableHeight / 844) * 0.78),
+  );
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld(true);
+  for (let i = 0; i < 64; i++)
+    for (const y of [-body.halfHeight, body.halfHeight]) {
+      const angle = (i * Math.PI) / 32;
+      const p = new THREE.Vector3(
+        Math.cos(angle) * body.radius,
+        y,
+        Math.sin(angle) * body.radius,
+      ).project(camera);
+      assert.ok(Math.abs(p.x) < 1);
+      assert.ok(p.y > 1 - (2 * availableHeight) / 844 && p.y < 1);
+    }
+});

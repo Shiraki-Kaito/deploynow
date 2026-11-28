@@ -1325,6 +1325,19 @@ body[data-choosing='true'] > #away-card {
 .tank-editing .view-actions {
   visibility: hidden;
 }
+.tank-editing > :is(header, .main-nav, .sea-note, .nearby-pill, footer) {
+  visibility: hidden;
+}
+.tank-editing .greeting {
+  left: 0;
+  top: calc(var(--tank-preview-height) - 36px);
+  width: var(--tank-preview-width);
+  max-width: none;
+  padding: 0 16px;
+  transform: none;
+  font-size: 13px;
+  white-space: normal;
+}
 .header-actions {
   display: flex;
   flex-shrink: 0;

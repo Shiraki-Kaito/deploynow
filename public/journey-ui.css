@@ -1,0 +1,412 @@
+/* 海中・地図・旅の記録に共通する、水の光と波の動き。 */
+#browse-seas,
+#travel-view-controls button {
+  padding: 11px 14px;
+  border: 1px solid #9ce0d477;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #246c7d, #10495e);
+  color: #e5fff4;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+#browse-seas:hover,
+#travel-view-controls button:hover {
+  background: #2d7c89;
+}
+.main-nav {
+  box-shadow:
+    inset 0 1px 0 #d3ffff33,
+    0 8px 40px #001f3633;
+}
+.main-nav button {
+  position: relative;
+  overflow: hidden;
+  transition:
+    background 0.3s,
+    color 0.3s,
+    box-shadow 0.3s;
+}
+.main-nav button span {
+  display: inline-block;
+  margin-right: 3px;
+  opacity: 0.8;
+}
+.main-nav button[aria-current] {
+  background: linear-gradient(150deg, #c0f3e7, #75c8ce);
+  box-shadow: inset 0 -4px 0 #ffffff55;
+}
+.main-nav button[aria-current]::after {
+  content: '';
+  position: absolute;
+  width: 160%;
+  height: 35px;
+  left: -30%;
+  bottom: -28px;
+  border-radius: 45%;
+  background: #e8fff799;
+  animation: tab-tide 3s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+@keyframes tab-tide {
+  to {
+    transform: translateX(10%) rotate(7deg);
+  }
+}
+.screen-panel:not([hidden]) {
+  animation: surface-in 0.45s ease-out;
+}
+@keyframes surface-in {
+  from {
+    opacity: 0.2;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+#world-panel #globe {
+  top: 78px;
+  bottom: 90px;
+  min-height: 0;
+}
+#world-panel .globe-tools {
+  flex-wrap: wrap;
+}
+#globe-zoom-in,
+#globe-zoom-out {
+  padding: 9px 13px;
+  min-width: 38px;
+}
+#world-panel .screen-heading {
+  z-index: 2;
+  text-shadow: 0 2px 16px #002639;
+  pointer-events: none;
+  max-width: calc(100% - 430px);
+}
+#world-panel .screen-heading p:last-child {
+  max-width: 530px;
+  font-size: 13px;
+}
+#world-panel .journey-card {
+  border: 1px solid #a1e5df55;
+  box-shadow: 0 24px 80px #001b3555;
+  border-radius: 28px 28px 40px 28px;
+}
+#browse-seas,
+#watch-from-map {
+  width: 100%;
+  margin: 12px 0;
+}
+.destination-select {
+  font-size: 12px;
+}
+.destination-preview {
+  overflow: hidden;
+  border-radius: 16px;
+  background: #032e4388;
+  margin: 10px 0;
+}
+.destination-preview img {
+  display: block;
+  width: 100%;
+  height: 135px;
+  object-fit: cover;
+}
+.destination-preview > div {
+  padding: 14px;
+}
+.destination-preview strong {
+  display: block;
+  font-size: 18px;
+}
+.sea-card-subtitle {
+  display: block;
+  color: #aee7d5;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.destination-preview p {
+  font-size: 12px;
+  line-height: 1.8;
+}
+.destination-preview small,
+.sea-card small {
+  display: block;
+  font-size: 10px;
+  opacity: 0.75;
+}
+.photo-credit {
+  display: block;
+  margin-top: 7px;
+  color: #bce7e3;
+  font-size: 9px;
+}
+#sea-dialog {
+  width: min(1040px, 94vw);
+  max-height: 88dvh;
+  padding: 25px;
+  background: linear-gradient(145deg, #164f64, #062d43);
+  border: 1px solid #94dcd36b;
+}
+#sea-dialog .dialog-head {
+  position: sticky;
+  top: -25px;
+  z-index: 2;
+  padding: 14px 0;
+  background: #104456;
+}
+#sea-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+.sea-card {
+  overflow: hidden;
+  padding: 0;
+  text-align: left;
+  background: #123d50;
+  border: 1px solid #8bd5d044;
+  border-radius: 20px;
+  color: #ecfaf7;
+  transition:
+    transform 0.2s,
+    border-color 0.2s;
+}
+.sea-card:hover {
+  transform: translateY(-3px);
+  border-color: #b0f6dc;
+}
+.sea-card[aria-pressed='true'] {
+  outline: 2px solid #b0f6dc;
+}
+.sea-card img {
+  width: 100%;
+  height: 135px;
+  object-fit: cover;
+  display: block;
+}
+.sea-card > div {
+  padding: 16px;
+}
+.sea-card strong {
+  font-size: 18px;
+}
+.sea-card p {
+  font-size: 12px;
+  line-height: 1.8;
+}
+.ocean-names {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.ocean-names span {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 5px 12px;
+  border: 1px solid #aff6e099;
+  border-radius: 20px;
+  background: #073949b8;
+  color: #e3fff4;
+  font-size: 12px;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px #002434;
+}
+body:not([data-screen='pet']) .ocean-names,
+body:not([data-screen='pet']) #travel-view-controls {
+  display: none;
+}
+#travel-view-controls {
+  position: fixed;
+  right: 28px;
+  top: 160px;
+  width: 235px;
+  z-index: 5;
+  padding: 20px;
+  border-radius: 24px;
+  background: linear-gradient(140deg, #174e64c9, #05354aaa);
+  border: 1px solid #b1ead04d;
+  backdrop-filter: blur(10px);
+}
+#travel-view-controls small {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: #b3e8db;
+}
+#travel-view-controls strong {
+  display: block;
+  margin-top: 12px;
+  font-size: 20px;
+}
+#travel-view-controls p {
+  font-size: 12px;
+  line-height: 1.7;
+}
+#travel-view-controls button {
+  margin: 5px 0;
+  width: 100%;
+}
+body.journey-watching .home-panel,
+body.journey-watching #call,
+body.journey-watching #feed,
+body.observing #travel-view-controls {
+  display: none;
+}
+body.ocean-editing #travel-view-controls,
+body[data-choosing='true'] #travel-view-controls {
+  display: none;
+}
+#history-panel {
+  background:
+    radial-gradient(ellipse at 12% 25%, #28798788, transparent 50%),
+    radial-gradient(ellipse at 90% 75%, #28657a99, transparent 45%),
+    linear-gradient(160deg, #062d42, #104659);
+}
+.history-content {
+  position: relative;
+}
+.history-content::before {
+  content: '≈';
+  position: absolute;
+  top: 100px;
+  right: 0;
+  font-size: 220px;
+  line-height: 1;
+  color: #a6e8dc14;
+  pointer-events: none;
+}
+#history-list {
+  position: relative;
+  padding-left: 30px;
+  border-left: 1px dashed #a5e5df66;
+}
+.memory-card {
+  position: relative;
+  padding: 22px 26px;
+  border-radius: 8px 28px 28px 28px;
+  background: linear-gradient(125deg, #4b929344, #123c5080);
+  border: 1px solid #a5e9df44;
+  box-shadow:
+    inset 0 1px #dcfff722,
+    0 10px 25px #001d2b22;
+}
+.memory-card::before {
+  content: '≈';
+  position: absolute;
+  left: -45px;
+  top: 18px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #1a6071;
+  border: 1px solid #afe8d8;
+  text-align: center;
+  line-height: 26px;
+  color: #ccf3dc;
+}
+.memory-card[data-kind='encounter']::before {
+  content: '◇';
+}
+.memory-card[data-kind='birth']::before {
+  content: '✧';
+}
+.memory-type {
+  color: #bee9cf;
+  letter-spacing: 0.18em;
+}
+.memory-card time {
+  color: #acd0d7;
+}
+@media (max-width: 950px) {
+  #sea-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 650px) {
+  #world-panel .screen-heading {
+    position: absolute;
+    top: 108px;
+    left: 22px;
+    right: 22px;
+    margin: 0;
+    max-width: none;
+  }
+  #world-panel .screen-heading p:last-child {
+    max-width: 290px;
+    font-size: 11px;
+  }
+  #world-panel #globe {
+    position: relative;
+    top: auto;
+    bottom: auto;
+    margin-top: 135px;
+    height: min(104vw, 480px);
+    min-height: 320px;
+  }
+  #world-panel .journey-card {
+    border-radius: 25px;
+  }
+  #sea-dialog {
+    padding: 16px;
+  }
+  #sea-dialog .dialog-head {
+    top: -16px;
+  }
+  #sea-cards {
+    gap: 10px;
+  }
+  .sea-card > div {
+    padding: 10px;
+  }
+  .sea-card strong {
+    font-size: 14px;
+  }
+  .sea-card p {
+    font-size: 11px;
+  }
+  .sea-card img {
+    height: 95px;
+  }
+  #travel-view-controls {
+    top: 155px;
+    bottom: auto;
+    left: 18px;
+    right: 18px;
+    width: auto;
+    padding: 12px;
+  }
+  #travel-view-controls strong {
+    display: inline;
+    font-size: 15px;
+  }
+  #travel-view-controls p {
+    display: inline;
+    margin-left: 10px;
+    font-size: 10px;
+  }
+  #travel-view-controls .note {
+    display: none;
+  }
+  #travel-view-controls button {
+    width: auto;
+    padding: 8px 12px;
+    font-size: 10px;
+    margin: 8px 5px 0 0;
+  }
+  .main-nav button span {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .main-nav button[aria-current]::after,
+  .screen-panel:not([hidden]) {
+    animation: none;
+  }
+  .sea-card {
+    transition: none;
+  }
+}

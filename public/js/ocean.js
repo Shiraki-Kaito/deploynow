@@ -2,6 +2,7 @@ import { createTapGesture } from './tap-gesture.js';
 import { tankViewPose } from './tank-view.js';
 import { createAquariumLighting } from './aquarium-lighting.js';
 import { createTank } from './tank.js';
+import { createSeaHabitat } from './sea-habitat.js';
 import { decorationsFor, TANK_FLOOR } from './tank-layout.js';
 import { TankNavigation, bodyEnvelope, obstacleKey } from './tank-navigation.js';
 import { TankRouteFollower } from './tank-route-follower.js';
@@ -20,6 +21,7 @@ const REACTION_FACING_DISTANCE = 0.19;
 const MIN_FIN_SPEED = 0.12;
 export function createOcean(container, initialPet) {
   let pet = initialPet;
+  let traveling = false;
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
   renderer.setClearColor(0x167e98);
@@ -129,6 +131,12 @@ export function createOcean(container, initialPet) {
   });
   const rocks = [];
   const tank = createTank(scene);
+  const habitat = createSeaHabitat(scene);
+  const neighborLabels = document.createElement('div');
+  neighborLabels.className = 'ocean-names';
+  neighborLabels.setAttribute('aria-label', '同じ海を泳ぐ仲間');
+  container.append(neighborLabels);
+  const labelRay = new THREE.Raycaster();
   const rockGeometry = new THREE.IcosahedronGeometry(1, 1);
   function rock(x, z, size) {
     const mesh = new THREE.Mesh(rockGeometry, rockMaterial);
@@ -548,7 +556,7 @@ export function createOcean(container, initialPet) {
     configureNavigation();
     holder.visible =
       browsing ||
-      ((editing || adultPreview || pet.phase === 'home' || !pet.phase) &&
+      ((traveling || editing || adultPreview || pet.phase === 'home' || !pet.phase) &&
         !!navigation?.nodes.length);
     if (browsing) {
       actor.setMotion('swim');
@@ -764,6 +772,7 @@ export function createOcean(container, initialPet) {
     const dt = Math.min(MAX_FRAME_SECONDS, timer.getDelta());
     elapsed += dt;
     tank.update(elapsed);
+    habitat.update(elapsed);
     lighting.update(dt);
     updatePet(dt);
     if (followPet && holder.visible && !browsing) {
@@ -777,8 +786,32 @@ export function createOcean(container, initialPet) {
     causticUniform.value = elapsed;
     for (const [id, neighbor] of nearbyActors) {
       neighbor.actor.update(dt);
-      neighbor.group.position.x = neighbor.baseX + Math.sin(elapsed * 0.12 + neighbor.phase) * 0.7;
+      const phase = elapsed * 0.12 + neighbor.phase;
+      neighbor.group.position.x = neighbor.baseX + Math.sin(phase) * 1.5;
+      neighbor.group.position.z = -4.5 + Math.cos(phase) * 1.2 - neighbor.depth;
       neighbor.group.position.y = 0.15 + Math.sin(elapsed * 0.4 + neighbor.phase) * 0.2;
+      neighbor.group.rotation.y = Math.atan2(Math.cos(phase) * 1.5, -Math.sin(phase) * 1.2);
+      neighbor.group.visible = traveling && !browsing && !editing;
+      if (neighbor.label) {
+        const point = neighbor.group.position.clone();
+        point.y += 0.25;
+        const labelDirection = point.clone().sub(camera.position);
+        point.project(camera);
+        neighbor.label.hidden =
+          !neighbor.group.visible ||
+          point.z < -1 ||
+          point.z > 1 ||
+          Math.abs(point.x) > 0.95 ||
+          Math.abs(point.y) > 0.9;
+        if (!neighbor.label.hidden && holder.visible) {
+          // うちの子の向こう側の名札を、うちの子の名前と誤認させない。
+          labelRay.far = labelDirection.length();
+          labelRay.set(camera.position, labelDirection.normalize());
+          neighbor.label.hidden = labelRay.intersectObject(holder, true).length > 0;
+        }
+        neighbor.label.style.left = `${((point.x + 1) * innerWidth) / 2}px`;
+        neighbor.label.style.top = `${((1 - point.y) * innerHeight) / 2}px`;
+      }
     }
     const flow = environment?.current;
     particles.position.x = Math.sin(elapsed * 0.1) * (flow?.east || 0.2) * 0.5;
@@ -968,18 +1001,21 @@ export function createOcean(container, initialPet) {
       if (!ids.has(id)) {
         scene.remove(item.group);
         item.actor.dispose();
+        item.label?.remove();
         nearbyActors.delete(id);
       }
-    for (const [index, other] of neighbors.slice(0, 4).entries()) {
+    for (const [index, other] of neighbors.slice(0, 6).entries()) {
       const previous = nearbyActors.get(other.id);
       if (previous && previous.species === other.species) {
         applyAppearance(previous.actor, other);
         previous.group.scale.setScalar((0.85 / previous.actor.length) * other.size);
+        if (previous.label) previous.label.textContent = other.name;
         continue;
       }
       if (previous) {
         scene.remove(previous.group);
         previous.actor.dispose();
+        previous.label?.remove();
         nearbyActors.delete(other.id);
       }
       try {
@@ -998,10 +1034,19 @@ export function createOcean(container, initialPet) {
         group.position.set(baseX, 0.1, -2 - index * 0.6);
         group.rotation.y = index % 2 ? -1 : 1;
         scene.add(group);
+        let label = null;
+        if (!other.wild) {
+          label = document.createElement('span');
+          label.textContent = other.name;
+          label.hidden = true;
+          neighborLabels.append(label);
+        }
         nearbyActors.set(other.id, {
           actor: next,
           group,
           baseX,
+          label,
+          depth: index * 0.6,
           phase: index * 2,
           species: other.species,
         });
@@ -1022,15 +1067,26 @@ export function createOcean(container, initialPet) {
     };
     const palette = palettes[value.sea.biome] || palettes.blue;
     const config = value.home;
-    tank.show(!browsing);
+    tank.show(!browsing && !!config);
+    habitat.set(value.sea, !config && !browsing);
     if (config) tank.set(config);
     lighting.set(config?.light ?? 'day', palette[0], config?.point?.[0] ?? 0);
     floorMaterial.color.setHex(
       config ? { pearl: 0xa0c2bd, gold: 0xb5a87c, dark: 0x405c66 }[config.sand] : palette[1],
     );
-    for (const rock of rocks) rock.visible = !config;
-    for (const weed of weeds) {
-      weed.group.visible = !config && value.sea.biome !== 'polar';
+    for (const rock of rocks) {
+      rock.visible = !config;
+      // 旅先の岩は背景専用。大きな魚が泳ぐ中央を空ける。
+      rock.position.x = Math.sign(rock.position.x) * Math.max(7.5, Math.abs(rock.position.x));
+    }
+    for (const [index, weed] of weeds.entries()) {
+      weed.group.visible =
+        !config &&
+        (value.sea.biome === 'kelp' ||
+          (value.sea.biome === 'reef' && index < 12) ||
+          value.sea.id === 'sargasso');
+      weed.group.position.x =
+        Math.sign(weed.group.position.x) * Math.max(7.5, Math.abs(weed.group.position.x));
       weed.group.scale.y = value.sea.biome === 'kelp' ? 1.5 : 0.75;
     }
   }
@@ -1078,7 +1134,8 @@ export function createOcean(container, initialPet) {
     setBrowsing(value) {
       browsing = value;
       pickerLayout = null;
-      tank.show(!value);
+      tank.show(!value && !traveling);
+      if (environment) habitat.set(environment.sea, !value && traveling);
       controls.enabled = !value;
       clearFood();
       resetView();
@@ -1089,6 +1146,19 @@ export function createOcean(container, initialPet) {
       }
     },
     setNeighbors,
+    setTraveling(value) {
+      if (traveling === value) return;
+      traveling = value;
+      clearFood();
+      tapUntil = 0;
+      reaction.transition('swimming');
+      mode = 'swimming';
+      actor?.setMotion('swim');
+      greetingUntil = 0;
+      $('greeting').classList.add('quiet');
+      if (value && preferredFollow) focusPet();
+    },
+    isTraveling: () => traveling,
     setEnvironment,
     highlightDecoration(id) {
       tank.highlight(id);
@@ -1128,7 +1198,8 @@ export function createOcean(container, initialPet) {
       }
       if (!value && (followPet || tankView !== 'front')) resetView();
       resize();
-      if (!value && preferredFollow && (pet.phase === 'home' || !pet.phase)) focusPet();
+      if (!value && preferredFollow && (traveling || pet.phase === 'home' || !pet.phase))
+        focusPet();
     },
     setActive(value) {
       active = value;

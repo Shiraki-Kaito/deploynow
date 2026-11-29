@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { globeFitDistance } from './voyage.js';
+import { paintFishMarker } from './fish-marker.js';
 import {
   SEA_PLACES,
   CURRENT_PATHS,
@@ -98,7 +100,7 @@ function makeLabel(text, color = '#d7f4ee') {
   ctx.font = '48px "Meiryo", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, 256, 48);
+  ctx.fillText(text, 256, 48, 470);
   const texture = new THREE.CanvasTexture(canvas);
   const sprite = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: texture, depthTest: false, transparent: true }),
@@ -116,8 +118,8 @@ export async function createGlobe(container, onSelect) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.enablePan = false;
-  controls.minDistance = 2;
-  controls.maxDistance = 5;
+  controls.minDistance = globeFitDistance(camera.fov, 1);
+  controls.maxDistance = controls.minDistance * 1.65;
   controls.rotateSpeed = 0.55;
   scene.add(new THREE.HemisphereLight(0xcffaff, 0x1c4866, 2.4));
   const sun = new THREE.DirectionalLight(0xffffff, 2);
@@ -159,11 +161,20 @@ export async function createGlobe(container, onSelect) {
     scene.add(label);
     labels.push(label);
   }
-  const petMarker = new THREE.Mesh(
-    new THREE.SphereGeometry(0.024, 16, 10),
-    new THREE.MeshBasicMaterial({ color: 0xffdc96 }),
+  const markerCanvas = document.createElement('canvas');
+  const markerTexture = new THREE.CanvasTexture(markerCanvas);
+  markerTexture.magFilter = THREE.NearestFilter;
+  markerTexture.minFilter = THREE.NearestFilter;
+  markerTexture.colorSpace = THREE.SRGBColorSpace;
+  const petMarker = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: markerTexture, transparent: true, depthTest: false }),
   );
+  petMarker.scale.set(0.19, 0.1425, 1);
+  petMarker.renderOrder = 2;
+  let markerPet = null,
+    markerFrame = -1;
   scene.add(petMarker);
+  const neighborMarkers = new Map();
   const homeMarker = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.03),
     new THREE.MeshBasicMaterial({ color: 0x9de8d5 }),
@@ -172,14 +183,14 @@ export async function createGlobe(container, onSelect) {
     new THREE.SphereGeometry(0.02, 12, 8),
     new THREE.MeshBasicMaterial({ color: 0xffaba1 }),
   );
-  const petLabel = makeLabel('● うちの子', '#ffdf9b');
+  const petLabel = makeLabel('うちの子', '#ffdf9b');
   const homeLabel = makeLabel('⌂ 自分の水槽', '#b3f0dd');
   scene.add(homeMarker, destinationMarker, petLabel, homeLabel);
   labels.push(petLabel, homeLabel);
   petLabel.center.set(0.5, 1.3);
   homeLabel.center.set(0.5, -0.35);
   const halo = new THREE.Mesh(
-    new THREE.RingGeometry(0.035, 0.043, 32),
+    new THREE.RingGeometry(0.095, 0.1, 40),
     new THREE.MeshBasicMaterial({
       color: 0xffdc96,
       side: THREE.DoubleSide,
@@ -218,6 +229,24 @@ export async function createGlobe(container, onSelect) {
       halo.position.copy(position);
       halo.lookAt(position.clone().multiplyScalar(2));
       halo.scale.setScalar(1 + Math.sin(seconds * 2) * 0.12);
+      const frame = Math.floor(seconds * 3) % 2;
+      if (markerPet && markerFrame !== frame) {
+        paintFishMarker(markerCanvas, markerPet, frame);
+        markerTexture.needsUpdate = true;
+        markerFrame = frame;
+      }
+      const ahead = toVector(
+        positionOnJourney(journey, Date.now() + clockOffset + 2000),
+        1.03,
+      ).project(camera);
+      const here = position.clone().project(camera);
+      if (ahead.distanceTo(here) > 0.00001)
+        petMarker.material.rotation = Math.atan2(
+          ahead.y - here.y,
+          (ahead.x - here.x) * camera.aspect,
+        );
+      petMarker.visible =
+        position.clone().normalize().dot(camera.position.clone().normalize()) > 0.2;
     }
     for (const item of drifters) {
       const progress = ((seconds * 0.035 + item.offset) % 1) * (item.points.length - 1),
@@ -230,6 +259,16 @@ export async function createGlobe(container, onSelect) {
       );
     }
     controls.update();
+    for (const item of neighborMarkers.values()) {
+      item.marker.position.lerp(item.target, Math.min(1, timer.getDelta() * 2));
+      item.marker.position.setLength(1.035);
+      item.label.position.copy(item.marker.position);
+      const visible =
+        item.marker.position.clone().normalize().dot(camera.position.clone().normalize()) > 0.35;
+      item.marker.visible = visible;
+      // うちの子のラベルを最優先。同地点の仲間の名前は海中でも読める。
+      item.label.visible = visible && item.marker.position.distanceTo(petMarker.position) > 0.1;
+    }
     for (const label of labels) {
       // 水槽・うちの子の表示を優先し、同地点の海域名との重なりを避ける。
       const important = label === homeLabel || label === petLabel;
@@ -239,6 +278,40 @@ export async function createGlobe(container, onSelect) {
           (label.position.distanceTo(homeMarker.position) > 0.18 &&
             label.position.distanceTo(petMarker.position) > 0.18));
     }
+    // 球面上の距離だけでは横長の名札が重なるため、実際の表示矩形で間引く。
+    const occupied = [];
+    const ordered = [
+      petLabel,
+      homeLabel,
+      ...[...neighborMarkers.values()].map((item) => item.label),
+      ...labels.filter((label) => label !== petLabel && label !== homeLabel),
+    ];
+    for (const label of ordered) {
+      if (!label.visible) continue;
+      const point = label.position.clone().project(camera);
+      const depth = -label.position.clone().applyMatrix4(camera.matrixWorldInverse).z;
+      const projectedHeight =
+        label.scale.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * depth);
+      const height = projectedHeight * container.clientHeight;
+      const width = (height * label.scale.x) / label.scale.y;
+      const left = ((point.x + 1) * container.clientWidth) / 2 - label.center.x * width;
+      const top = ((1 - point.y) * container.clientHeight) / 2 - (1 - label.center.y) * height;
+      const box = { left, top, right: left + width, bottom: top + height };
+      const overlaps = occupied.some(
+        (other) =>
+          box.left < other.right + 4 &&
+          box.right + 4 > other.left &&
+          box.top < other.bottom + 4 &&
+          box.bottom + 4 > other.top,
+      );
+      label.visible =
+        !overlaps &&
+        box.left >= 0 &&
+        box.right <= container.clientWidth &&
+        box.top >= 0 &&
+        box.bottom <= container.clientHeight;
+      if (label.visible) occupied.push(box);
+    }
     renderer.render(scene, camera);
   });
   function resize() {
@@ -246,7 +319,14 @@ export async function createGlobe(container, onSelect) {
     if (!rect.width || !rect.height) return;
     renderer.setSize(rect.width, rect.height);
     camera.aspect = rect.width / rect.height;
+    controls.minDistance = globeFitDistance(camera.fov, camera.aspect);
+    controls.maxDistance = controls.minDistance * 1.65;
+    camera.far = Math.max(20, controls.maxDistance + 2);
+    camera.position.setLength(
+      Math.max(controls.minDistance, Math.min(controls.maxDistance, camera.position.length())),
+    );
     camera.updateProjectionMatrix();
+    controls.update();
   }
   new ResizeObserver(resize).observe(container);
   let pointerStart;
@@ -284,8 +364,18 @@ export async function createGlobe(container, onSelect) {
     onSelect({ point, label: seaDescription(point).name });
   });
   return {
+    zoom(factor) {
+      camera.position.setLength(
+        THREE.MathUtils.clamp(
+          camera.position.length() * factor,
+          controls.minDistance,
+          controls.maxDistance,
+        ),
+      );
+      controls.update();
+    },
     selectPlace(place) {
-      camera.position.copy(toVector(place.point, 3.5));
+      camera.position.copy(toVector(place.point, controls.minDistance));
       controls.update();
       destinationMarker.position.copy(toVector(place.point, 1.04));
       destinationMarker.visible = true;
@@ -299,11 +389,15 @@ export async function createGlobe(container, onSelect) {
     },
     focus() {
       if (journey) {
-        camera.position.copy(toVector(positionOnJourney(journey, Date.now() + clockOffset), 3.5));
+        camera.position.copy(
+          toVector(positionOnJourney(journey, Date.now() + clockOffset), controls.minDistance),
+        );
         controls.update();
       }
     },
-    update(pet, serverTime) {
+    update(pet, serverTime, neighbors = []) {
+      markerPet = pet;
+      markerFrame = -1;
       journey = pet.journey;
       homeMarker.position.copy(toVector(pet.home.point, 1.04));
       homeLabel.position.copy(homeMarker.position);
@@ -318,6 +412,52 @@ export async function createGlobe(container, onSelect) {
       routeLine = line(journey.points, 0xffdc96, 1.026);
       scene.add(routeLine);
       routeLine.visible = pet.phase !== 'home';
+      const travelers = neighbors.filter((other) => other.phase !== 'home');
+      const ids = new Set(travelers.map((other) => other.id));
+      for (const [id, item] of neighborMarkers) {
+        if (ids.has(id)) continue;
+        scene.remove(item.marker, item.label);
+        item.marker.material.map.dispose();
+        item.marker.material.dispose();
+        item.label.material.map.dispose();
+        item.label.material.dispose();
+        neighborMarkers.delete(id);
+      }
+      for (const other of travelers) {
+        const target = toVector(other.position, 1.035);
+        const previous = neighborMarkers.get(other.id);
+        if (previous) {
+          previous.target.copy(target);
+          paintFishMarker(previous.canvas, other);
+          previous.marker.material.map.needsUpdate = true;
+          if (previous.name !== other.name) {
+            scene.remove(previous.label);
+            previous.label.material.map.dispose();
+            previous.label.material.dispose();
+            previous.label = makeLabel(other.name, '#c3f4df');
+            previous.label.center.set(0.5, 1.2);
+            previous.label.scale.set(0.44, 0.083, 1);
+            scene.add(previous.label);
+            previous.name = other.name;
+          }
+          continue;
+        }
+        const canvas = document.createElement('canvas');
+        paintFishMarker(canvas, other);
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.magFilter = THREE.NearestFilter;
+        texture.colorSpace = THREE.SRGBColorSpace;
+        const marker = new THREE.Sprite(
+          new THREE.SpriteMaterial({ map: texture, transparent: true }),
+        );
+        marker.scale.set(0.12, 0.09, 1);
+        marker.position.copy(target);
+        const label = makeLabel(other.name, '#c3f4df');
+        label.center.set(0.5, 1.2);
+        label.scale.set(0.44, 0.083, 1);
+        scene.add(marker, label);
+        neighborMarkers.set(other.id, { marker, label, canvas, target, name: other.name });
+      }
     },
   };
 }

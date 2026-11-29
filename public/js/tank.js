@@ -150,7 +150,7 @@ function ornament(type) {
   return group;
 }
 /** 飾りの描画と資源を所有し、配置変更は同じオブジェクトへ反映する。 */
-export function createTank(scene) {
+export function createTank(scene, options = {}) {
   const root = new THREE.Group();
   scene.add(root);
   const box = new THREE.BoxGeometry(6.8, 4.3, 5.8);
@@ -161,6 +161,7 @@ export function createTank(scene) {
   box.dispose();
   frame.position.set(0, 0.35, -1.7);
   root.add(frame);
+  frame.visible = options.frame !== false;
   const objects = new Map();
   let selectedId = null;
   const ringPoints = Array.from(

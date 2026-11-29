@@ -4,7 +4,9 @@ import { createOcean } from './ocean.js';
 import { createSpeciesPicker } from './species-picker.js';
 import { createGlobe } from './globe.js';
 import { SPECIES } from './actors.js';
-import { SEA_PLACES } from './world.js';
+import { SEA_PLACES, seaDescription } from './world.js';
+import { voyageEnvironment, voyageNeighbors } from './voyage.js';
+import { createSeaChooser } from './sea-chooser.js';
 const $ = (id) => document.getElementById(id);
 let state = null,
   ocean = null,
@@ -17,6 +19,56 @@ let state = null,
   observing = false,
   pickerPet = null;
 const POLL_MS = 20000;
+let watchingJourney = false,
+  environmentKey = '',
+  neighborsKey = '';
+function syncOcean(force = false) {
+  if (!state || !ocean || $('tank-dialog').open || editing || choosing) return;
+  if (state.pet.phase === 'home') watchingJourney = false;
+  const travel = watchingJourney && state.pet.phase !== 'home';
+  const now = state.serverTime + Date.now() - state.receivedAt;
+  const environment = travel ? voyageEnvironment(state.pet, now) : homeEnvironment(state.pet);
+  document.body.classList.toggle('journey-watching', travel);
+  ocean.setTraveling(travel);
+  const key = `${travel}:${environment.sea.id}:${environment.sea.biome}`;
+  if (force || key !== environmentKey) {
+    ocean.setEnvironment(environment);
+    environmentKey = key;
+  }
+  const neighbors = travel ? voyageNeighbors(state.neighbors, environment.sea.biome) : [];
+  const nextKey = JSON.stringify(neighbors);
+  if (nextKey !== neighborsKey) {
+    ocean.setNeighbors(neighbors);
+    neighborsKey = nextKey;
+  }
+  $('travel-view-controls').hidden = !travel;
+  $('watch-journey').hidden = state.pet.phase === 'home';
+  $('watch-from-map').hidden = state.pet.phase === 'home';
+  $('travel-location').textContent = environment.sea.name;
+  $('travel-current').textContent = travel
+    ? `${environment.current.name} · ${environment.current.strength > 0.4 ? '流れに乗って' : 'ゆったり遊泳中'}`
+    : '';
+}
+async function watchJourney() {
+  if (!state || state.pet.phase === 'home') return;
+  watchingJourney = true;
+  syncOcean(true);
+  await showScreen('pet');
+  ocean.focusPet();
+  updateJourney();
+}
+$('watch-journey').onclick = watchJourney;
+$('watch-from-map').onclick = watchJourney;
+$('back-to-tank').onclick = () => {
+  watchingJourney = false;
+  syncOcean(true);
+  updateJourney();
+};
+$('travel-map').onclick = () => showScreen('world');
+const seaChooser = createSeaChooser((place) => {
+  $('destination').value = place.id;
+  $('destination').onchange();
+});
 const homeUI = createHomeUI({
   getState: () => state,
   getOcean: () => ocean,
@@ -56,6 +108,7 @@ function updateHistory() {
   for (const event of state.pet.history) {
     const card = document.createElement('article');
     card.className = 'memory-card';
+    card.dataset.kind = event.type;
     card.append(
       textElement(
         'span',
@@ -98,9 +151,8 @@ async function accept(result) {
   state.receivedAt = Date.now();
   if (!ocean) ocean = createOcean($('ocean'), state.pet);
   else if (!editing) await ocean.setPet(state.pet);
-  if (!$('tank-dialog').open) ocean.setEnvironment(homeEnvironment(state.pet));
-  ocean.setNeighbors([]);
-  globe?.update(state.pet, state.serverTime);
+  syncOcean(true);
+  globe?.update(state.pet, state.serverTime, state.neighbors);
   updateHistory();
   updateJourney();
   $('connection-status').textContent =
@@ -111,10 +163,17 @@ function updateJourney() {
   const now = state.serverTime + Date.now() - state.receivedAt,
     journey = state.pet.journey;
   homeUI.render(now);
-  $('location-name').textContent = state.pet.home.name + 'の水槽';
-  $('sea-title').textContent = state.pet.home.name;
-  $('current-name').textContent =
-    state.pet.phase === 'home' ? '水の中をタップすると反応します' : 'うちの子の帰りを待っています';
+  syncOcean();
+  const travel = ocean?.isTraveling();
+  const sea = travel ? voyageEnvironment(state.pet, now).sea : null;
+  $('location-name').textContent = sea ? sea.name : state.pet.home.name + 'の水槽';
+  $('sea-title').textContent = sea ? sea.name : state.pet.home.name;
+  $('sea-note-label').textContent = sea ? 'ON A JOURNEY / 旅先の海' : 'MY HOME / 水槽のある海';
+  $('current-name').textContent = travel
+    ? '同じ海を泳ぐ仲間と、広い海へ'
+    : state.pet.phase === 'home'
+      ? '水の中をタップすると反応します'
+      : 'うちの子の帰りを待っています';
   $('destination-name').textContent =
     state.pet.phase === 'home'
       ? 'ホームでひと休み'
@@ -353,12 +412,18 @@ async function showScreen(value) {
           $('selected-point').hidden = false;
           $('selected-point').textContent = '選んだ場所：' + selection.label;
           $('travel-error').textContent = '';
+          const selectedSea = selection.place
+            ? SEA_PLACES.find((place) => place.id === selection.place)
+            : seaDescription(selection.point);
+          seaChooser.select(selectedSea);
+          if (selection.place) $('destination').value = selection.place;
           $('sea-preview').textContent =
             selection.label + 'を選択中。お出かけ先か水槽の場所にできます。';
         });
       globe = await globePromise;
-      globe.update(state.pet, state.serverTime + Date.now() - state.receivedAt);
+      globe.update(state.pet, state.serverTime + Date.now() - state.receivedAt, state.neighbors);
       globe.show(screen === 'world');
+      globe.focus();
     } catch (error) {
       $('travel-error').textContent = error.message;
       globePromise = null;
@@ -374,6 +439,7 @@ $('destination').onchange = () => {
   $('selected-point').hidden = true;
   $('travel-error').textContent = '';
   const place = SEA_PLACES.find((place) => place.id === $('destination').value);
+  seaChooser.select(place);
   $('sea-preview').textContent = `${place.name}を選択中。お出かけ先か水槽の場所にできます。`;
   globe?.selectPlace(place);
 };
@@ -412,6 +478,8 @@ $('place-home').onclick = async () => {
 };
 $('show-currents').onchange = () => globe?.setCurrents($('show-currents').checked);
 $('globe-focus').onclick = () => globe?.focus();
+$('globe-zoom-in').onclick = () => globe?.zoom(0.85);
+$('globe-zoom-out').onclick = () => globe?.zoom(1.18);
 let capturedPhoto = null;
 let capturedPhotoStamp = '';
 function updatePhotoCaption() {
@@ -424,7 +492,7 @@ function updatePhotoCaption() {
     `うみのこ-${capturedPhotoStamp}-${withCaption ? '名前入り' : '名前なし'}.png`;
 }
 function capturePhoto() {
-  if (!state || !ocean || state.pet.phase !== 'home') return;
+  if (!state || !ocean || (state.pet.phase !== 'home' && !ocean.isTraveling())) return;
   capturedPhoto = ocean.photo($('sea-title').textContent);
   capturedPhotoStamp = new Date().toISOString().replace(/[:.]/g, '-');
   updatePhotoCaption();
@@ -476,5 +544,7 @@ const refreshState = createStateRefresher({
 setInterval(refreshState, POLL_MS);
 document.addEventListener('visibilitychange', refreshState);
 for (const id of ['tank-dialog', 'preferences']) $(id).addEventListener('close', refreshState);
+for (const id of ['tank-dialog', 'preferences'])
+  $(id).addEventListener('close', () => syncOcean(true));
 setInterval(updateJourney, 1000);
 connect();

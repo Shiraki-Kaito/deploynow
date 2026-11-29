@@ -74,6 +74,8 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
   $('edit-tank').onclick = () => {
     const pet = getState()?.pet;
     if (!pet) return;
+    getOcean().setTraveling(false);
+    getOcean().setEnvironment(homeEnvironment(pet));
     for (const key of ['sand', 'decor', 'light']) $('tank-' + key).value = pet.home[key];
     editor.load(pet.home);
     savedDraft = JSON.stringify(draft());
@@ -185,7 +187,8 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
       $('home-schedule').textContent = home
         ? `あと約${minutes}分でお出かけ。水の中をタップして遊ぼう。`
         : '帰宅すると、この水槽で一緒に過ごせます。';
-      $('away-card').hidden = home;
+      const traveling = getOcean()?.isTraveling();
+      $('away-card').hidden = home || traveling;
       $('away-title').textContent =
         pet.phase === 'returning' ? '水槽へ帰っています。' : 'ただいま、お出かけ中。';
       $('away-location').textContent = `いまは ${pet.sea.name} を泳いでいます。`;
@@ -194,8 +197,9 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
           ? `帰宅まで約${minutes}分`
           : `${pet.journey.destination}まで約${minutes}分。その後、水槽へ帰ります。`;
       $('return-home').hidden = pet.phase === 'returning';
-      for (const id of ['call', 'feed', 'photo', 'observation-photo', 'follow-pet'])
-        $(id).disabled = !home;
+      for (const id of ['call', 'feed']) $(id).disabled = !home;
+      for (const id of ['photo', 'observation-photo', 'follow-pet'])
+        $(id).disabled = !home && !traveling;
       $('observation-status').textContent = home
         ? 'タップでふれあう · ドラッグで見回す'
         : pet.phase === 'returning'

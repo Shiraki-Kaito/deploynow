@@ -8,6 +8,7 @@
     <title>うみのこ — 一匹と、世界の海へ</title>
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/app-ui.css" />
+    <link rel="stylesheet" href="/journey-ui.css" />
     <script is:inline type="importmap">
       {
         "imports": {
@@ -41,8 +42,8 @@
       <p id="observation-status" role="status"></p>
     </aside>
     <nav class="main-nav" aria-label="画面を選ぶ">
-      <button id="nav-pet" aria-current="page">水槽</button
-      ><button id="nav-world">海の地図</button><button id="nav-history">旅の記録</button>
+      <button id="nav-pet" aria-current="page"><span aria-hidden="true">♧</span> 水槽</button
+      ><button id="nav-world"><span aria-hidden="true">◎</span> 海の地図</button><button id="nav-history"><span aria-hidden="true">≈</span> 旅の記録</button>
     </nav>
     <div id="loading" role="status">
       <div class="ripple"></div>
@@ -52,7 +53,7 @@
     <aside class="sea-note">
       <span class="compass">≈</span>
       <div>
-        <small>MY HOME / 水槽のある海</small><strong id="sea-title">沖縄の海</strong
+        <small id="sea-note-label">MY HOME / 水槽のある海</small><strong id="sea-title">沖縄の海</strong
         ><span id="current-name">穏やかな海</span>
       </div>
     </aside>
@@ -67,8 +68,14 @@
       <span class="away-wave">≈</span><small>OUT FOR A SWIM</small>
       <h2 id="away-title">ただいま、お出かけ中。</h2><p id="away-location"></p>
       <p id="away-time"></p><button id="return-home" class="save">帰っておいで</button>
+      <button id="watch-journey" class="save">旅先の海で泳ぐ姿を見る</button>
       <button id="find-pet" class="text-button">地図で居場所を見る ↗</button>
     </section>
+    <aside id="travel-view-controls" hidden aria-label="旅先の海中">
+      <small>SWIMMING SOMEWHERE / 旅先に会いに</small><strong id="travel-location"></strong><p id="travel-current"></p>
+      <button id="travel-map">地図で居場所を見る</button><button id="back-to-tank">水槽に戻る</button>
+      <p class="note">世界の海をイメージした景色。名前のある子は、同じ海を旅する誰かのペットです。</p>
+    </aside>
     <button id="nearby" class="nearby-pill">近くの仲間を探しています</button>
     <section class="controls" aria-label="ふれあい">
       <button id="call">
@@ -123,7 +130,7 @@
       <div id="globe" aria-label="ドラッグで回せる地球儀"></div>
       <div class="globe-tools">
         <button id="globe-focus">うちの子の場所へ</button
-        ><label><input type="checkbox" id="show-currents" checked /> 海流を表示</label>
+        ><button id="globe-zoom-in" aria-label="地球儀を拡大">＋</button><button id="globe-zoom-out" aria-label="地球儀を縮小">−</button><label><input type="checkbox" id="show-currents" checked /> 海流を表示</label>
       </div>
       <aside class="journey-card">
         <small>TRAVEL LOG / いまの様子</small>
@@ -131,7 +138,10 @@
         <h2 id="destination-name">海を旅しています</h2>
         <p id="journey-time"></p>
         <progress id="journey-progress" max="1" value="0"></progress
-        ><label>次に行きたい海<select id="destination"></select></label>
+        ><button id="watch-from-map" class="save" hidden>いま泳いでいる海へ潜る ↓</button>
+        <label class="destination-select">次に行きたい海<select id="destination"></select></label>
+        <button id="browse-seas">写真から行きたい海を選ぶ ↗</button>
+        <article id="destination-preview" class="destination-preview"></article>
         <div id="selected-point" hidden></div>
         <p id="sea-preview" class="sea-preview"></p>
         <button id="depart" class="save">この海へ遊びに行く</button>
@@ -147,6 +157,12 @@
         うちの子と経路 <span class="home-dot"></span> 水槽 <span class="destination-dot"></span> 行き先<br />主要海流を参考にした簡略表現です。実測海況ではありません。海をクリックして行き先も選べます。
       </p>
     </section>
+    <dialog id="sea-dialog" aria-labelledby="sea-dialog-title">
+      <div class="dialog-head"><div><small>POSTCARDS FROM THE OCEAN</small><h2 id="sea-dialog-title">次は、どんな海へ？</h2></div><button id="close-seas" class="close" aria-label="海の一覧を閉じる">×</button></div>
+      <p class="note">16の海から、光や景色で行き先を選ぼう。写真は環境を伝える海中イメージです。ゲームの海底地形・生きものの分布は実際とは異なります。</p>
+      <div id="sea-cards"></div>
+      <p class="note">写真：USGS / Curt Storlazzi、USGS、NOAA・PMEL / Shawn Cimilluca、Sarah Lee / Unsplash。出典は選択後のカードから確認できます。</p>
+    </dialog>
     <section id="history-panel" class="screen-panel" aria-label="旅の記録" hidden>
       <div class="history-content">
         <p class="eyebrow">LITTLE MOMENTS, BIG OCEAN</p>
@@ -287,8 +303,8 @@
       </div>
       <img id="photo-preview" alt="うちの子の記念写真" />
       <label class="photo-caption"><input id="photo-caption" type="checkbox" checked />名前と海を写真に入れる</label>
-      <p class="note">撮り直すときは水槽へ戻ります。「うちの子に寄る」で大きく写せます。</p>
-      <button id="retake-photo">水槽に戻って撮り直す</button>
+      <p class="note">撮り直すときは海の画面へ戻ります。「うちの子に寄る」で大きく写せます。</p>
+      <button id="retake-photo">海に戻って撮り直す</button>
       <a
         id="download-photo"
         class="save"

@@ -413,24 +413,28 @@ $('place-home').onclick = async () => {
 $('show-currents').onchange = () => globe?.setCurrents($('show-currents').checked);
 $('globe-focus').onclick = () => globe?.focus();
 let capturedPhoto = null;
+let capturedPhotoStamp = '';
 function updatePhotoCaption() {
   if (!capturedPhoto) return;
-  const url = $('photo-caption').checked ? capturedPhoto.captionUrl : capturedPhoto.plainUrl;
+  const withCaption = $('photo-caption').checked;
+  const url = withCaption ? capturedPhoto.captionUrl : capturedPhoto.plainUrl;
   $('photo-preview').src = url;
   $('download-photo').href = url;
+  $('download-photo').download =
+    `うみのこ-${capturedPhotoStamp}-${withCaption ? '名前入り' : '名前なし'}.png`;
 }
 function capturePhoto() {
   if (!state || !ocean || state.pet.phase !== 'home') return;
   capturedPhoto = ocean.photo($('sea-title').textContent);
+  capturedPhotoStamp = new Date().toISOString().replace(/[:.]/g, '-');
   updatePhotoCaption();
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  $('download-photo').download = `うみのこ-${stamp}.png`;
   $('photo-dialog').showModal();
 }
 $('photo-caption').onchange = updatePhotoCaption;
 $('retake-photo').onclick = () => $('photo-dialog').close();
 $('photo-dialog').addEventListener('close', () => {
   capturedPhoto = null;
+  capturedPhotoStamp = '';
   $('photo-preview').removeAttribute('src');
   $('download-photo').removeAttribute('href');
 });

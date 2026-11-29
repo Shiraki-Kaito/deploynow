@@ -5,6 +5,7 @@ import { createTank } from './tank.js';
 import { decorationsFor, TANK_FLOOR } from './tank-layout.js';
 import { TankNavigation, bodyEnvelope, obstacleKey } from './tank-navigation.js';
 import { TankRouteFollower } from './tank-route-follower.js';
+import { SwimSteering } from './swim-steering.js';
 import { previewBounds, swimmingBounds, followingDistance } from './framing.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -14,6 +15,9 @@ const $ = (id) => document.getElementById(id);
 const MAX_FRAME_SECONDS = 0.05;
 const WATER_FOG_DENSITY = 0.075;
 const DEFAULT_VIEW_DISTANCE = 5.1;
+// 停止半径0.18の直前で挨拶の向きへ。反応の到着判定0.2より内側に保つ。
+const REACTION_FACING_DISTANCE = 0.19;
+const MIN_FIN_SPEED = 0.12;
 export function createOcean(container, initialPet) {
   let pet = initialPet;
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -36,6 +40,7 @@ export function createOcean(container, initialPet) {
   controls.minPolarAngle = Math.PI * 0.34;
   controls.maxPolarAngle = Math.PI * 0.55;
   let followPet = false;
+  let preferredFollow = true;
   let tankView = 'front';
   let homeViewDistance = DEFAULT_VIEW_DISTANCE,
     homeViewHeight = -0.05;
@@ -256,6 +261,8 @@ export function createOcean(container, initialPet) {
     mode = 'swimming',
     greetingUntil = 0;
   const reaction = new PetReaction();
+  const steering = new SwimSteering();
+  const swimForward = new THREE.Vector3();
   let profile = reactionProfile(pet.species);
   let presentationYaw = profile.greetingYaw;
   const xAxis = new THREE.Vector3(1, 0, 0);
@@ -365,6 +372,7 @@ export function createOcean(container, initialPet) {
       $('pet-name').textContent = pet.name;
       $('loading').classList.add('hidden');
       greet();
+      if (!browsing && !editing && preferredFollow) focusPet();
       return true;
     } catch (error) {
       if (token !== loadToken) return;
@@ -510,8 +518,33 @@ export function createOcean(container, initialPet) {
     const next = follower.advance(holder.position, dt, speed);
     holder.position.set(next.x, next.y, next.z);
   }
+  function swimToward(dt, waypoint, destination, speed) {
+    if (!navigation) return;
+    const before = swimForward.set(0, 0, 1).applyQuaternion(holder.quaternion);
+    const previousHeading = Math.atan2(before.x, before.z);
+    holder.quaternion.rotateTowards(desiredRotation, dt * profile.turnSpeed);
+    swimForward.set(0, 0, 1).applyQuaternion(holder.quaternion);
+    const next = steering.advance(
+      holder.position,
+      swimForward,
+      waypoint,
+      holder.position.distanceTo(destination),
+      dt,
+      speed,
+      navigation,
+    );
+    const distance = holder.position.distanceTo(new THREE.Vector3(next.x, next.y, next.z));
+    const turn = Math.atan2(swimForward.x, swimForward.z) - previousHeading;
+    // 元キットの推進・旋回入力へ渡し、尾びれの推進と体の曲がりを実際の動きに合わせる。
+    actor.drive = {
+      speed: Math.max(MIN_FIN_SPEED, dt > 0 ? distance / dt : 0) / holder.scale.x,
+      turnRate: dt > 0 ? Math.atan2(Math.sin(turn), Math.cos(turn)) / dt : 0,
+    };
+    holder.position.set(next.x, next.y, next.z);
+  }
   function updatePet(dt) {
     if (!actor) return;
+    actor.drive = null;
     configureNavigation();
     holder.visible =
       browsing ||
@@ -596,9 +629,17 @@ export function createOcean(container, initialPet) {
       const dx = safeTarget.x - holder.position.x,
         dz = safeTarget.z - holder.position.z;
       desiredRotation.setFromAxisAngle(yAxis, headingTo(dx, dz, holder.rotation.y));
-      holder.quaternion.slerp(desiredRotation, 1 - Math.exp(-dt * 3));
-      const alignment = Math.max(0.08, Math.cos(holder.quaternion.angleTo(desiredRotation)));
-      moveSafely(dt, profile.speed * alignment);
+      desiredRotation.multiply(
+        new THREE.Quaternion().setFromAxisAngle(
+          xAxis,
+          -THREE.MathUtils.clamp(
+            Math.atan2(safeTarget.y - holder.position.y, Math.hypot(dx, dz)),
+            -0.12,
+            0.12,
+          ),
+        ),
+      );
+      swimToward(dt, safeTarget, tapTarget, profile.speed);
       actor.update(dt);
       tapRipple.material.opacity = Math.min(0.7, (tapUntil - elapsed) / 3);
       tapRipple.scale.setScalar(1 + (1 - tapRipple.material.opacity) * 2);
@@ -662,7 +703,7 @@ export function createOcean(container, initialPet) {
     } else {
       travelTarget.copy(greetingTarget);
       const distance = holder.position.distanceTo(travelTarget);
-      if (mode === 'approaching' && distance > 0.65)
+      if (distance > REACTION_FACING_DISTANCE)
         angle = headingTo(
           travelTarget.x - holder.position.x,
           travelTarget.z - holder.position.z,
@@ -671,7 +712,10 @@ export function createOcean(container, initialPet) {
       if (mode === 'greeting') travelTarget.y += Math.sin(reaction.seconds * 1.7) * 0.025;
     }
     const safeTarget = routeTarget(travelTarget, mode === 'swimming' ? 'swimming' : reaction.kind);
-    if (mode === 'swimming' || holder.position.distanceTo(greetingTarget) > 0.65)
+    if (
+      mode === 'swimming' ||
+      holder.position.distanceTo(greetingTarget) > REACTION_FACING_DISTANCE
+    )
       angle = headingTo(safeTarget.x - holder.position.x, safeTarget.z - holder.position.z, angle);
     desiredRotation.setFromAxisAngle(yAxis, angle);
     const rise = safeTarget.y - holder.position.y;
@@ -685,14 +729,17 @@ export function createOcean(container, initialPet) {
         -THREE.MathUtils.clamp(Math.atan2(rise, horizontal), -0.12, 0.12),
       ),
     );
-    if (mode !== 'swimming' && holder.position.distanceTo(greetingTarget) < 0.65)
+    if (
+      mode !== 'swimming' &&
+      holder.position.distanceTo(greetingTarget) < REACTION_FACING_DISTANCE
+    )
       desiredRotation.copy(greetingRotation);
-    holder.quaternion.slerp(desiredRotation, 1 - Math.exp(-dt * profile.turnSpeed));
-    if (mode !== 'noticing') {
-      // 向きを変えてから進む。曲がり切る前の横滑りを減らす。
+    if (mode === 'swimming') {
+      holder.quaternion.slerp(desiredRotation, 1 - Math.exp(-dt * profile.turnSpeed));
       const alignment = Math.max(0.12, Math.cos(holder.quaternion.angleTo(desiredRotation)));
-      const speed = mode === 'swimming' ? 0.55 : approachSpeed;
-      moveSafely(dt, speed * alignment);
+      moveSafely(dt, steering.updateSpeed(dt, 0.55) * alignment);
+    } else {
+      swimToward(dt, safeTarget, greetingTarget, approachSpeed);
     }
     actor.update(dt);
     if (mode === 'greeting') actor.mesh.lookAtViewer(0.45);
@@ -854,8 +901,15 @@ export function createOcean(container, initialPet) {
     }
   };
   $('feed').onclick = feed;
-  $('reset').onclick = resetView;
-  $('follow-pet').onclick = () => (followPet ? resetView() : focusPet());
+  $('reset').onclick = () => {
+    preferredFollow = false;
+    resetView();
+  };
+  $('follow-pet').onclick = () => {
+    preferredFollow = !followPet;
+    if (preferredFollow) focusPet();
+    else resetView();
+  };
   const tapGesture = createTapGesture();
   renderer.domElement.addEventListener('pointerdown', (event) => tapGesture.begin(event));
   renderer.domElement.addEventListener('pointermove', (event) => tapGesture.move(event));
@@ -990,7 +1044,10 @@ export function createOcean(container, initialPet) {
       applyAppearance(actor, pet);
       holder.scale.setScalar((2.15 / actor.length) * visualSize());
       configureNavigation();
-      if (arrived) greet();
+      if (arrived) {
+        greet();
+        if (preferredFollow) focusPet();
+      }
       return true;
     }
   }
@@ -1028,6 +1085,7 @@ export function createOcean(container, initialPet) {
       if (!value && actor) {
         holder.scale.setScalar((2.15 / actor.length) * visualSize());
         greet();
+        if (preferredFollow) focusPet();
       }
     },
     setNeighbors,
@@ -1070,6 +1128,7 @@ export function createOcean(container, initialPet) {
       }
       if (!value && (followPet || tankView !== 'front')) resetView();
       resize();
+      if (!value && preferredFollow && (pet.phase === 'home' || !pet.phase)) focusPet();
     },
     setActive(value) {
       active = value;

@@ -1,3 +1,4 @@
+import { petNameError } from './pet-name.js';
 import { createHomeUI, homeEnvironment } from './home-ui.js';
 import { createStateRefresher } from './state-refresh.js';
 import { createOcean } from './ocean.js';
@@ -65,10 +66,8 @@ $('back-to-tank').onclick = () => {
   updateJourney();
 };
 $('travel-map').onclick = () => showScreen('world');
-const seaChooser = createSeaChooser((place) => {
-  $('destination').value = place.id;
-  $('destination').onchange();
-});
+let selectedSeaId = 'hawaii';
+const seaChooser = createSeaChooser(chooseSea);
 const homeUI = createHomeUI({
   getState: () => state,
   getOcean: () => ocean,
@@ -201,8 +200,6 @@ async function connect() {
 }
 $('retry').onclick = connect;
 for (const item of SPECIES) $('species').add(new Option(item.ja, item.id));
-for (const place of SEA_PLACES) $('destination').add(new Option(place.name, place.id));
-$('destination').value = 'hawaii';
 function fillForm(pet) {
   $('name-input').value = pet.name;
   $('species').value = pet.species;
@@ -217,7 +214,7 @@ function fillForm(pet) {
 function draft() {
   return {
     revision: state.pet.revision,
-    name: $('name-input').value.trim() || 'しおまる',
+    name: $('name-input').value.trim(),
     species: $('species').value,
     size: Number($('size').value),
     color: $('body-color').value,
@@ -271,7 +268,14 @@ function openPicker(value) {
 $('browse-species').onclick = () => openPicker(draft());
 let appearancePreviewVersion = 0;
 let appearancePreviewReady = true;
+function validateName() {
+  const error = petNameError($('name-input').value);
+  $('name-error').textContent = error;
+  $('name-input').setCustomValidity(error);
+  return !error;
+}
 async function preview(event) {
+  validateName();
   const version = ++appearancePreviewVersion;
   appearancePreviewReady = false;
   $('save').disabled = true;
@@ -294,7 +298,7 @@ async function preview(event) {
     $('retry-appearance').hidden = false;
   } finally {
     if (version === appearancePreviewVersion && !savingAppearance)
-      $('save').disabled = !appearancePreviewReady;
+      $('save').disabled = !appearancePreviewReady || !validateName();
   }
 }
 $('retry-appearance').onclick = () => preview();
@@ -312,6 +316,7 @@ function openEditor(value = state?.pet) {
   fillForm(state.pet);
   savedAppearance = JSON.stringify(draft());
   fillForm(value);
+  validateName();
   $('save').textContent = state.pet.onboardingComplete ? '保存して閉じる' : 'この子にする';
   $('save-error').textContent = '';
   $('preferences').showModal();
@@ -364,7 +369,7 @@ $('natural').onclick = () => {
 };
 $('pet-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (savingAppearance || !appearancePreviewReady) return;
+  if (savingAppearance || !appearancePreviewReady || !validateName()) return;
   savingAppearance = true;
   $('pet-form').inert = true;
   $('pet-form').setAttribute('aria-busy', 'true');
@@ -416,7 +421,7 @@ async function showScreen(value) {
             ? SEA_PLACES.find((place) => place.id === selection.place)
             : seaDescription(selection.point);
           seaChooser.select(selectedSea);
-          if (selection.place) $('destination').value = selection.place;
+          if (selection.place) selectedSeaId = selection.place;
           $('sea-preview').textContent =
             selection.label + 'を選択中。お出かけ先か水槽の場所にできます。';
         });
@@ -434,20 +439,20 @@ for (const id of ['pet', 'world', 'history'])
   $('nav-' + id).onclick = () => {
     if (state) showScreen(id);
   };
-$('destination').onchange = () => {
+function chooseSea(place) {
+  selectedSeaId = place.id;
   selectedPoint = null;
   $('selected-point').hidden = true;
   $('travel-error').textContent = '';
-  const place = SEA_PLACES.find((place) => place.id === $('destination').value);
   seaChooser.select(place);
   $('sea-preview').textContent = `${place.name}を選択中。お出かけ先か水槽の場所にできます。`;
   globe?.selectPlace(place);
-};
+}
 $('depart').onclick = async () => {
   $('depart').disabled = true;
   $('travel-error').textContent = '';
   try {
-    const choice = selectedPoint || { place: $('destination').value };
+    const choice = selectedPoint || { place: selectedSeaId };
     await accept(await request('destination', 'POST', { revision: state.pet.revision, ...choice }));
     selectedPoint = null;
     $('selected-point').hidden = true;
@@ -465,7 +470,7 @@ $('place-home').onclick = async () => {
     await accept(
       await request('home', 'PATCH', {
         revision: state.pet.revision,
-        ...(selectedPoint || { place: $('destination').value }),
+        ...(selectedPoint || { place: selectedSeaId }),
       }),
     );
     $('travel-error').textContent =

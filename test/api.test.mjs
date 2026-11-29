@@ -122,6 +122,20 @@ test('水槽設定・引越し・帰宅を保存し、競合や不正入力で�
   assert.equal(returned.data.pet.revision, 2);
   assert.equal((await owner.call('return', 'POST', { revision: 1 })).status, 409);
 });
+test('NGワードをAPIへ直接送っても拒否し、保存済みの名前を変えない', async () => {
+  const owner = client();
+  const initial = (await owner.call('session', 'POST', {})).data.pet;
+  const rejected = await owner.call('pet', 'PATCH', {
+    ...DEFAULT_APPEARANCE,
+    name: '死 ね',
+    revision: initial.revision,
+  });
+  assert.equal(rejected.status, 400);
+  const after = (await owner.call('me')).data.pet;
+  assert.equal(after.name, initial.name);
+  assert.equal(after.revision, initial.revision);
+});
+
 test.after(async () => {
   await unlink(process.env.OCEAN_DATA_FILE);
   await rmdir(directory);

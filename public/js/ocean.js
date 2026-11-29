@@ -1,3 +1,4 @@
+import { wrapTravelDepth } from './travel-motion.js';
 import { createTapGesture } from './tap-gesture.js';
 import { tankViewPose } from './tank-view.js';
 import { createAquariumLighting } from './aquarium-lighting.js';
@@ -19,9 +20,15 @@ const DEFAULT_VIEW_DISTANCE = 5.1;
 // 停止半径0.18の直前で挨拶の向きへ。反応の到着判定0.2より内側に保つ。
 const REACTION_FACING_DISTANCE = 0.19;
 const MIN_FIN_SPEED = 0.12;
+// ゲーム内の移動感に合わせた景色の速度(m/s)。実際の地球上の移動速度とは別。
+const TRAVEL_SCENERY_SPEED = 1.6;
+const REDUCED_TRAVEL_SCENERY_SPEED = 0.35;
+const FOREGROUND_PARTICLE_SPEED_RATIO = 1.35;
 export function createOcean(container, initialPet) {
   let pet = initialPet;
   let traveling = false;
+  let travelDistance = 0;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
   renderer.setClearColor(0x167e98);
@@ -100,10 +107,12 @@ export function createOcean(container, initialPet) {
   }
   floorGeometry.computeVertexNormals();
   const causticUniform = { value: 0 },
-    causticStrength = { value: 1 };
+    causticStrength = { value: 1 },
+    seabedTravel = { value: 0 };
   const floorMaterial = new THREE.MeshStandardMaterial({ color: 0x719e91, roughness: 1 });
   floorMaterial.onBeforeCompile = (shader) => {
     shader.uniforms.oceanTime = causticUniform;
+    shader.uniforms.seabedTravel = seabedTravel;
     shader.uniforms.causticStrength = causticStrength;
     shader.vertexShader =
       'varying vec3 seaPosition;\n' +
@@ -112,12 +121,13 @@ export function createOcean(container, initialPet) {
         '#include <begin_vertex>\nseaPosition=position;',
       );
     shader.fragmentShader =
-      'uniform float oceanTime; uniform float causticStrength; varying vec3 seaPosition;\n' +
+      'uniform float oceanTime; uniform float seabedTravel; uniform float causticStrength; varying vec3 seaPosition;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-    float a=sin(seaPosition.x*3.8+sin(seaPosition.z*2.2+oceanTime*.34));
-    float b=sin(seaPosition.z*4.3+sin(seaPosition.x*2.5-oceanTime*.28));
+    float sandZ = seaPosition.z - seabedTravel;
+    float a=sin(seaPosition.x*3.8+sin(sandZ*2.2+oceanTime*.34));
+    float b=sin(sandZ*4.3+sin(seaPosition.x*2.5-oceanTime*.28));
     float lightBand=pow(max(0.0,1.0-abs(a+b)*.7),15.0);
     diffuseColor.rgb*=0.9+0.3*lightBand*causticStrength;
   `,
@@ -189,6 +199,8 @@ export function createOcean(container, initialPet) {
   }
   // 透明な光の柱と水中の粒子で、ゲームらしい奥行きを作る。
   const rayStrength = { value: 1 };
+  const driftingScenery = [...rocks, ...weeds.map((weed) => weed.group)];
+  for (const mesh of driftingScenery) mesh.userData.travelOriginZ = mesh.position.z;
   const rayMaterial = new THREE.ShaderMaterial({
     uniforms: { lightStrength: rayStrength },
     transparent: true,
@@ -212,6 +224,7 @@ export function createOcean(container, initialPet) {
     particlePositions[i + 1] = Math.random() * 9 - 1.5;
     particlePositions[i + 2] = -Math.random() * 24 + 4;
   }
+  const particleOrigins = particlePositions.slice();
   const particleGeometry = new THREE.BufferGeometry();
   particleGeometry.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
   const particles = new THREE.Points(
@@ -772,7 +785,10 @@ export function createOcean(container, initialPet) {
     const dt = Math.min(MAX_FRAME_SECONDS, timer.getDelta());
     elapsed += dt;
     tank.update(elapsed);
-    habitat.update(elapsed);
+    if (traveling && !browsing && !editing)
+      travelDistance +=
+        dt * (reducedMotion.matches ? REDUCED_TRAVEL_SCENERY_SPEED : TRAVEL_SCENERY_SPEED);
+    habitat.update(elapsed, traveling ? travelDistance : 0);
     lighting.update(dt);
     updatePet(dt);
     if (followPet && holder.visible && !browsing) {
@@ -784,6 +800,7 @@ export function createOcean(container, initialPet) {
       camera.position.add(shift);
     }
     causticUniform.value = elapsed;
+    seabedTravel.value = traveling ? travelDistance : 0;
     for (const [id, neighbor] of nearbyActors) {
       neighbor.actor.update(dt);
       const phase = elapsed * 0.12 + neighbor.phase;
@@ -820,6 +837,20 @@ export function createOcean(container, initialPet) {
       weed.group.rotation.z =
         Math.sin(elapsed * 0.65 + weed.phase) *
         (0.085 + (environment?.current?.strength || 0) * 0.07);
+    for (let i = 2; i < particlePositions.length; i += 3)
+      particlePositions[i] = traveling
+        ? wrapTravelDepth(
+            particleOrigins[i] + travelDistance * FOREGROUND_PARTICLE_SPEED_RATIO,
+            -28,
+            18,
+          )
+        : particleOrigins[i];
+    particleGeometry.attributes.position.needsUpdate = true;
+    for (const mesh of driftingScenery) {
+      mesh.position.z = traveling
+        ? wrapTravelDepth(mesh.userData.travelOriginZ + travelDistance, -35, 25)
+        : mesh.userData.travelOriginZ;
+    }
     particles.rotation.y = Math.sin(elapsed * 0.025) * 0.03;
     if (elapsed > greetingUntil) $('greeting').classList.add('quiet');
     controls.update();

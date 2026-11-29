@@ -143,20 +143,6 @@
   color: #bce7e3;
   font-size: 9px;
 }
-#sea-dialog {
-  width: min(1040px, 94vw);
-  max-height: 88dvh;
-  padding: 25px;
-  background: linear-gradient(145deg, #164f64, #062d43);
-  border: 1px solid #94dcd36b;
-}
-#sea-dialog .dialog-head {
-  position: sticky;
-  top: -25px;
-  z-index: 2;
-  padding: 14px 0;
-  background: #104456;
-}
 #sea-cards {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -350,12 +336,6 @@ body[data-choosing='true'] #travel-view-controls {
   #world-panel .journey-card {
     border-radius: 25px;
   }
-  #sea-dialog {
-    padding: 16px;
-  }
-  #sea-dialog .dialog-head {
-    top: -16px;
-  }
   #sea-cards {
     gap: 10px;
   }
@@ -437,4 +417,47 @@ body[data-choosing='true'] #travel-view-controls {
     padding: 6px 9px;
     white-space: nowrap;
   }
+}
+
+/* 行き先候補はモーダルを開かず、その場で比較・選択する。 */
+.journey-card #sea-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 310px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+  scrollbar-color: #8bd6d3 #123c4a;
+}
+.journey-card .sea-card img {
+  height: 82px;
+}
+.journey-card .sea-card > div {
+  padding: 9px;
+}
+.journey-card .sea-card strong {
+  font-size: 13px;
+}
+.journey-card .sea-card p,
+.journey-card .sea-card small {
+  display: none;
+}
+.journey-card .sea-card-subtitle {
+  font-size: 10px;
+}
+.journey-card .sea-card[aria-pressed='true'] {
+  outline: 2px solid #b5f6e3;
+  outline-offset: -2px;
+  background: #276776;
+}
+.journey-card .destination-preview > img {
+  display: none;
+}
+.journey-card .destination-preview {
+  margin-top: 12px;
+}
+.journey-card #sea-candidates-title {
+  margin: 20px 0 6px;
+  font-size: 17px;
 }

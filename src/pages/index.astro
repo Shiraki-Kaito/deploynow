@@ -139,8 +139,9 @@
         <p id="journey-time"></p>
         <progress id="journey-progress" max="1" value="0"></progress
         ><button id="watch-from-map" class="save" hidden>いま泳いでいる海へ潜る ↓</button>
-        <label class="destination-select">次に行きたい海<select id="destination"></select></label>
-        <button id="browse-seas">写真から行きたい海を選ぶ ↗</button>
+        <h3 id="sea-candidates-title">次は、どんな海へ？</h3>
+        <p class="note">写真付きの候補を選んでください。上下にスクロールすると16の海を見られます。写真は各環境の代表イメージです。</p>
+        <div id="sea-cards" aria-labelledby="sea-candidates-title"></div>
         <article id="destination-preview" class="destination-preview"></article>
         <div id="selected-point" hidden></div>
         <p id="sea-preview" class="sea-preview"></p>
@@ -157,12 +158,6 @@
         うちの子と経路 <span class="home-dot"></span> 水槽 <span class="destination-dot"></span> 行き先<br />主要海流を参考にした簡略表現です。実測海況ではありません。海をクリックして行き先も選べます。
       </p>
     </section>
-    <dialog id="sea-dialog" aria-labelledby="sea-dialog-title">
-      <div class="dialog-head"><div><small>POSTCARDS FROM THE OCEAN</small><h2 id="sea-dialog-title">次は、どんな海へ？</h2></div><button id="close-seas" class="close" aria-label="海の一覧を閉じる">×</button></div>
-      <p class="note">16の海から、光や景色で行き先を選ぼう。写真は環境を伝える海中イメージです。ゲームの海底地形・生きものの分布は実際とは異なります。</p>
-      <div id="sea-cards"></div>
-      <p class="note">写真：USGS / Curt Storlazzi、USGS、NOAA・PMEL / Shawn Cimilluca、Sarah Lee / Unsplash。出典は選択後のカードから確認できます。</p>
-    </dialog>
     <section id="history-panel" class="screen-panel" aria-label="旅の記録" hidden>
       <div class="history-content">
         <p class="eyebrow">LITTLE MOMENTS, BIG OCEAN</p>
@@ -245,8 +240,9 @@
           </button>
         </div>
         <p class="note">変更は海の中ですぐにプレビューできます。</p>
-        <label>名前<input id="name-input" maxlength="20" required value="しおまる" /></label
-        ><label>生きもの<select id="species"></select></label>
+        <label>名前<input id="name-input" aria-describedby="name-error" maxlength="20" required value="しおまる" /></label>
+        <p id="name-error" class="error" aria-live="polite"></p>
+        <label>生きもの<select id="species"></select></label>
         <button id="browse-species" type="button" class="text-button">魚を見ながら選ぶ →</button>
         <p id="species-description" class="note"></p>
         <label

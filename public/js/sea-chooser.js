@@ -2,7 +2,6 @@ import { SEA_GUIDES, seaGuide } from './voyage.js';
 
 /** 写真・解説付きの海域選択と、選択中のプレビューを担当する。 */
 export function createSeaChooser(onSelect) {
-  const dialog = document.getElementById('sea-dialog');
   const grid = document.getElementById('sea-cards');
   const preview = document.getElementById('destination-preview');
   let selected = 'hawaii';
@@ -47,7 +46,6 @@ export function createSeaChooser(onSelect) {
     button.onclick = () => {
       select(guide);
       onSelect(guide);
-      dialog.close();
     };
     grid.append(button);
   }
@@ -57,13 +55,6 @@ export function createSeaChooser(onSelect) {
     for (const button of grid.children)
       button.setAttribute('aria-pressed', String(button.dataset.sea === selected));
   }
-  document.getElementById('browse-seas').onclick = () => {
-    dialog.showModal();
-    grid
-      .querySelector(`[data-sea="${CSS.escape(selected)}"]`)
-      ?.scrollIntoView({ block: 'nearest' });
-  };
-  document.getElementById('close-seas').onclick = () => dialog.close();
   select(SEA_GUIDES.find((place) => place.id === selected));
   return { select };
 }

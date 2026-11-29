@@ -1,3 +1,4 @@
+import { petNameError } from '../../public/js/pet-name.js';
 import {
   growthAt,
   DEFAULT_TANK,
@@ -96,13 +97,8 @@ export function validateAppearance(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input))
     throw new InputError('設定の形式が正しくありません。');
   const result = {};
-  if (
-    typeof input.name !== 'string' ||
-    !input.name.trim() ||
-    [...input.name.trim()].length > 20 ||
-    /[\u0000-\u001f\u007f]/u.test(input.name)
-  )
-    throw new InputError('名前は1〜20文字で入力してください。');
+  const nameError = petNameError(input.name);
+  if (nameError) throw new InputError(nameError);
   result.name = input.name.trim();
   if (!SPECIES_IDS.includes(input.species)) throw new InputError('選べない生きものです。');
   result.species = input.species;

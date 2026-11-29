@@ -1,8 +1,31 @@
 import * as THREE from 'three';
 import { createTank } from './tank.js';
+import { wrapTravelDepth } from './travel-motion.js';
 
 /** 水槽と同じサンゴ・海藻を沖の景色として配置し、遊泳域の外に保つ。 */
 export function createSeaHabitat(scene) {
+  const tiles = Array.from({ length: 3 }, (_, index) => {
+    const root = new THREE.Group();
+    scene.add(root);
+    return { root, habitat: createHabitatTile(root), index };
+  });
+  return {
+    set(sea, visible) {
+      for (const tile of tiles) {
+        tile.root.visible = visible;
+        tile.habitat.set(sea, visible);
+      }
+    },
+    update(seconds, distance = 0) {
+      for (const tile of tiles) {
+        // 24mの景色を連結。画面の後ろに抜けてから遠方の霧へ戻す。
+        tile.root.position.z = wrapTravelDepth(distance + tile.index * 24, -24, 48);
+        tile.habitat.update(seconds);
+      }
+    },
+  };
+}
+function createHabitatTile(scene) {
   const ornaments = createTank(scene, { frame: false });
   const ice = new THREE.Group();
   const geometry = new THREE.IcosahedronGeometry(1, 1);

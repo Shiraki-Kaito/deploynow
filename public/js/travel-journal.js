@@ -95,6 +95,7 @@ export function createTravelJournal(container, summary, filters) {
     update(value) {
       events = [...value].sort((a, b) => b.at - a.at);
       const overview = historyOverview(events);
+      const wasOpen = summary.querySelector('details')?.open;
       summary.replaceChildren();
       const counts = element('div', '', 'journal-counts');
       counts.append(
@@ -106,7 +107,14 @@ export function createTravelJournal(container, summary, filters) {
       for (const sea of overview.visited) stamps.append(element('span', `⚓ ${sea.name}`));
       if (!overview.visited.length)
         stamps.append(element('span', '最初の到着で、海のスタンプが増えます'));
-      summary.append(stamps);
+      const book = document.createElement('details');
+      book.className = 'stamp-book';
+      book.open = wasOpen ?? overview.visited.length <= 4;
+      book.append(
+        element('summary', `訪れた海のスタンプを見る（${overview.visited.length}）`),
+        stamps,
+      );
+      summary.append(book);
       render();
     },
   };

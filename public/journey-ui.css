@@ -623,3 +623,18 @@ body.ocean-editing #travel-view-controls,
 body[data-choosing='true'] #travel-view-controls {
   display: none;
 }
+
+.stamp-book {
+  border: 1px solid #a3ddd84d;
+  border-radius: 18px;
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.stamp-book summary {
+  cursor: pointer;
+  color: #c9eee1;
+  font-size: 14px;
+}
+.stamp-book .sea-stamps {
+  margin-bottom: 0;
+}

@@ -1,3 +1,4 @@
+import { createSeafloorDetails } from './seafloor-details.js';
 import * as THREE from 'three';
 import { createTank } from './tank.js';
 import { createShipwreck } from './sea-landmarks.js';
@@ -8,7 +9,7 @@ export function createSeaHabitat(scene) {
   const tiles = Array.from({ length: 3 }, (_, index) => {
     const root = new THREE.Group();
     scene.add(root);
-    return { root, habitat: createHabitatTile(root, index === 0), index };
+    return { root, habitat: createHabitatTile(root, index === 0, index), index };
   });
   let nextSea = null;
   return {
@@ -39,7 +40,8 @@ export function createSeaHabitat(scene) {
     },
   };
 }
-function createHabitatTile(scene, hasWreck) {
+function createHabitatTile(scene, hasWreck, index) {
+  const details = createSeafloorDetails(scene, index * 317);
   const ornaments = createTank(scene, { frame: false });
   const ice = new THREE.Group();
   const geometry = new THREE.IcosahedronGeometry(1, 1);
@@ -71,6 +73,7 @@ function createHabitatTile(scene, hasWreck) {
     },
     set(sea, visible) {
       currentSea = sea;
+      details.set(sea.biome);
       wreck.visible = hasWreck && visible && sea.biome !== 'polar';
       ice.visible = visible && sea.biome === 'polar';
       ornaments.show(visible && sea.biome !== 'polar');
@@ -106,6 +109,7 @@ function createHabitatTile(scene, hasWreck) {
     },
     update(seconds) {
       ornaments.update(seconds);
+      details.update(seconds);
     },
   };
 }

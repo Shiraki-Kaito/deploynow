@@ -1,3 +1,4 @@
+import { neighborPose } from './neighbor-motion.js';
 import { naturalSurface, erodedRockGeometry, surfaceNoise } from './natural-surfaces.js';
 import { wrapTravelDepth, backwardFlow } from './travel-motion.js';
 import { createTapGesture } from './tap-gesture.js';
@@ -17,7 +18,6 @@ import { PetReaction, reactionProfile, headingTo } from './pet-reaction.js';
 const $ = (id) => document.getElementById(id);
 const MAX_FRAME_SECONDS = 0.05;
 const NEIGHBOR_TRANSITION_SECONDS = 4;
-const NEIGHBOR_FOG_DISTANCE = 30;
 const WATER_FOG_DENSITY = 0.075;
 const DEFAULT_VIEW_DISTANCE = 5.1;
 // 停止半径0.18の直前で挨拶の向きへ。反応の到着判定0.2より内側に保つ。
@@ -889,16 +889,13 @@ export function createOcean(container, initialPet) {
         nearbyActors.delete(id);
         continue;
       }
+      const pose = neighborPose(elapsed - neighbor.startedAt, neighbor.lane);
+      neighbor.group.position.set(pose.x, pose.y, pose.z);
+      neighbor.group.rotation.y = pose.heading;
+      neighbor.actor.drive = { speed: pose.speed / neighbor.group.scale.x, turnRate: 0 };
       neighbor.actor.update(dt);
-      const phase = elapsed * 0.12 + neighbor.phase;
-      neighbor.group.position.x = neighbor.baseX + Math.sin(phase) * 1.5;
-      neighbor.group.position.z =
-        -4.5 +
-        Math.cos(phase) * 1.2 -
-        neighbor.depth -
-        (1 - neighbor.presence) * NEIGHBOR_FOG_DISTANCE;
-      neighbor.group.position.y = 0.15 + Math.sin(elapsed * 0.4 + neighbor.phase) * 0.2;
-      neighbor.group.rotation.y = Math.atan2(Math.cos(phase) * 1.5, -Math.sin(phase) * 1.2);
+      for (const { material, opacity } of neighbor.fadeMaterials)
+        material.opacity = opacity * neighbor.presence;
       neighbor.group.visible = traveling && !browsing && !editing;
       if (neighbor.label) {
         const point = neighbor.group.position.clone();
@@ -907,6 +904,7 @@ export function createOcean(container, initialPet) {
         point.project(camera);
         neighbor.label.hidden =
           !neighbor.group.visible ||
+          neighbor.presence < 0.5 ||
           point.z < -1 ||
           point.z > 1 ||
           Math.abs(point.x) > 0.95 ||
@@ -1121,7 +1119,7 @@ export function createOcean(container, initialPet) {
     const ids = new Set(neighbors.map((item) => item.id));
     for (const [id, item] of nearbyActors)
       if (!ids.has(id)) {
-        // 海域境界で消さず、遠方の霧へ抜けてから資源を解放する。
+        // 海域境界で急に消さず、奥の遊泳帯で姿を薄くしてから資源を解放する。
         item.leaving = true;
       }
     for (const [index, other] of neighbors.slice(0, 6).entries()) {
@@ -1151,9 +1149,9 @@ export function createOcean(container, initialPet) {
         const group = new THREE.Group();
         group.add(next.object);
         group.scale.setScalar((0.85 / next.length) * other.size);
-        const baseX = (index % 2 ? 1 : -1) * (1.4 + index * 0.45);
-        group.position.set(baseX, 0.1, -2 - index * 0.6);
-        group.rotation.y = index % 2 ? -1 : 1;
+        const pose = neighborPose(0, index);
+        group.position.set(pose.x, pose.y, pose.z);
+        group.rotation.y = pose.heading;
         scene.add(group);
         let label = null;
         if (!other.wild) {
@@ -1162,15 +1160,22 @@ export function createOcean(container, initialPet) {
           label.hidden = true;
           neighborLabels.append(label);
         }
+        const fadeMaterials = [];
+        next.object.traverse((mesh) => {
+          if (!mesh.isMesh || !mesh.material) return;
+          mesh.material.transparent = true;
+          mesh.material.needsUpdate = true;
+          fadeMaterials.push({ material: mesh.material, opacity: mesh.material.opacity });
+        });
         nearbyActors.set(other.id, {
           actor: next,
           group,
+          fadeMaterials,
           presence: 0,
           leaving: false,
-          baseX,
+          lane: index,
+          startedAt: elapsed,
           label,
-          depth: index * 0.6,
-          phase: index * 2,
           species: other.species,
         });
       } catch (error) {

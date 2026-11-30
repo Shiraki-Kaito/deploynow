@@ -59,6 +59,7 @@ export function createAquariumLighting({
   renderer,
 }) {
   let target = null;
+  let waterBlendSpeed = 4;
   let automatic = false,
     longitude = 0,
     seaColor = 0x167e98,
@@ -77,6 +78,8 @@ export function createAquariumLighting({
   }
   return {
     set(name, color, seaLongitude = 0, now = Date.now()) {
+      if (color !== seaColor) waterBlendSpeed = 0.45;
+      else if (name !== currentMood) waterBlendSpeed = 4;
       automatic = name === 'auto';
       longitude = seaLongitude;
       seaColor = color;
@@ -92,7 +95,8 @@ export function createAquariumLighting({
       const approach = (object, key, value) => {
         object[key] += (value - object[key]) * amount;
       };
-      scene.background.lerp(background, amount);
+      // 海域の色は数秒かけて混ざる。照明操作の応答速度とは分ける。
+      scene.background.lerp(background, 1 - Math.exp(-dt * waterBlendSpeed));
       scene.fog.color.copy(scene.background);
       sun.color.lerp(sunColor, amount);
       fill.color.lerp(fillColor, amount);

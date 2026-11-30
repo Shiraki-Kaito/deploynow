@@ -461,3 +461,165 @@ body[data-choosing='true'] #travel-view-controls {
   margin: 20px 0 6px;
   font-size: 17px;
 }
+/* 海中は生きものを主役にし、スマホでは補足を必要な時に開く。 */
+#travel-details-toggle {
+  display: none;
+}
+.journal-counts {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.journal-counts strong {
+  padding: 20px;
+  border: 1px solid #9be5dc66;
+  border-radius: 22px;
+  background: #1d647277;
+  font-size: 20px;
+}
+.sea-stamps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px 0 30px;
+}
+.sea-stamps span {
+  border: 1px dashed #bde8d8;
+  border-radius: 50%;
+  padding: 18px 14px;
+  color: #ddf6dc;
+  background: #65a49322;
+}
+#journal-filters {
+  display: flex;
+  gap: 8px;
+  margin: 20px 0 28px;
+}
+#journal-filters button {
+  border: 1px solid #a8e4d966;
+  border-radius: 24px;
+  padding: 10px 16px;
+  background: #123d50;
+}
+#journal-filters button[aria-pressed='true'] {
+  background: #b8e9db;
+  color: #164b57;
+}
+.journal-day {
+  font-size: 16px;
+  margin: 28px 0 14px;
+  color: #b8e9db;
+}
+.memory-card img {
+  width: 100%;
+  max-height: 160px;
+  object-fit: cover;
+  border-radius: 14px;
+  margin-bottom: 14px;
+}
+@media (max-width: 650px) {
+  body:not([data-screen='world']):not([data-screen='history']) header .eyebrow,
+  body:not([data-screen='world']):not([data-screen='history']) #growth-label {
+    display: none;
+  }
+  body:not([data-screen='world']):not([data-screen='history']) header {
+    top: 20px;
+  }
+  body.journey-watching header .location,
+  body.journey-watching .sea-note,
+  body.journey-watching #nearby {
+    display: none;
+  }
+  body.journey-watching #travel-view-controls {
+    top: 80px;
+    left: 16px;
+    right: 16px;
+    width: auto;
+    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 6px;
+    align-items: center;
+    border-radius: 18px;
+  }
+  body.journey-watching #travel-view-controls > small,
+  body.journey-watching #travel-view-controls > p,
+  body.journey-watching #back-to-tank {
+    display: none;
+  }
+  body.journey-watching #travel-view-controls strong {
+    margin: 0;
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  body.journey-watching #travel-view-controls button {
+    width: auto;
+    margin: 0;
+    font-size: 11px;
+    padding: 9px 10px;
+    min-height: 38px;
+  }
+  body.journey-watching #travel-details-toggle {
+    display: block;
+  }
+  body.journey-watching #travel-view-controls.details-open > p,
+  body.journey-watching #travel-view-controls.details-open #back-to-tank {
+    display: block;
+    grid-column: 1 / -1;
+  }
+  body.journey-watching .controls {
+    width: auto;
+    left: auto;
+    right: 16px;
+    bottom: 100px;
+    transform: none;
+    padding: 0;
+    background: none;
+    border: none;
+  }
+  body.journey-watching .controls #photo {
+    width: 58px;
+    height: 58px;
+    padding: 10px;
+    border-radius: 50%;
+    background: #0d4c60bb;
+  }
+  body.journey-watching .controls #photo span {
+    display: none;
+  }
+  body.journey-watching .hint {
+    display: none;
+  }
+  .journal-counts strong {
+    flex: 1;
+    font-size: 16px;
+    padding: 15px;
+  }
+  #history-list {
+    padding-left: 20px;
+  }
+  .memory-card {
+    padding: 16px;
+  }
+  .memory-card::before {
+    left: -35px;
+  }
+}
+
+body:not([data-screen='pet']) #travel-view-controls {
+  display: none;
+}
+@media (min-width: 651px) {
+  #world-panel #globe {
+    top: 0;
+    bottom: 0;
+  }
+}
+
+body.observing #travel-view-controls,
+body.ocean-editing #travel-view-controls,
+body[data-choosing='true'] #travel-view-controls {
+  display: none;
+}

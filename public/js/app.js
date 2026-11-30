@@ -1,3 +1,4 @@
+import { createTravelJournal } from './travel-journal.js';
 import { petNameError } from './pet-name.js';
 import { createHomeUI, homeEnvironment } from './home-ui.js';
 import { createStateRefresher } from './state-refresh.js';
@@ -65,6 +66,10 @@ $('back-to-tank').onclick = () => {
   syncOcean(true);
   updateJourney();
 };
+$('travel-details-toggle').onclick = () => {
+  const open = $('travel-view-controls').classList.toggle('details-open');
+  $('travel-details-toggle').setAttribute('aria-expanded', String(open));
+};
 $('travel-map').onclick = () => showScreen('world');
 let selectedSeaId = 'hawaii';
 const seaChooser = createSeaChooser(chooseSea);
@@ -102,31 +107,9 @@ function textElement(tag, text, className) {
 function speciesName(id) {
   return SPECIES.find((item) => item.id === id)?.ja || '海の仲間';
 }
+const journal = createTravelJournal($('history-list'), $('journal-summary'), $('journal-filters'));
 function updateHistory() {
-  $('history-list').replaceChildren();
-  for (const event of state.pet.history) {
-    const card = document.createElement('article');
-    card.className = 'memory-card';
-    card.dataset.kind = event.type;
-    card.append(
-      textElement(
-        'span',
-        event.type === 'encounter' ? '出会い' : event.type === 'birth' ? 'はじまり' : '旅',
-        'memory-type',
-      ),
-      textElement('p', event.text),
-      textElement(
-        'time',
-        new Date(event.at).toLocaleString('ja-JP', {
-          month: 'long',
-          day: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
-      ),
-    );
-    $('history-list').append(card);
-  }
+  journal.update(state.pet.history);
   $('neighbors-list').replaceChildren();
   for (const pet of state.neighbors) {
     const card = document.createElement('article');
@@ -454,8 +437,6 @@ $('depart').onclick = async () => {
   try {
     const choice = selectedPoint || { place: selectedSeaId };
     await accept(await request('destination', 'POST', { revision: state.pet.revision, ...choice }));
-    selectedPoint = null;
-    $('selected-point').hidden = true;
     $('travel-error').textContent = '新しい旅がはじまりました。';
   } catch (error) {
     $('travel-error').textContent = error.message;

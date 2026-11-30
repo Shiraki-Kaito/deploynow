@@ -8,6 +8,9 @@ import {
   interpolatePoint,
   positionOnJourney,
   seaDescription,
+  nearestWaterCell,
+  gridPoint,
+  distanceKm,
 } from './world.js';
 const toVector = (point, radius = 1) => {
   const lon = (point[0] * Math.PI) / 180,
@@ -109,6 +112,11 @@ function makeLabel(text, color = '#d7f4ee') {
   return sprite;
 }
 export async function createGlobe(container, onSelect) {
+  const waterResponse = await fetch('/ocean-grid.json');
+  if (!waterResponse.ok) throw new Error('海の地図を読み込めませんでした。');
+  const waterMask = await waterResponse.json();
+  const CLOSE_GLOBE_DISTANCE = 1.35;
+  let fitDistance = globeFitDistance(36, 1);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
   container.append(renderer.domElement);
@@ -118,8 +126,8 @@ export async function createGlobe(container, onSelect) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.enablePan = false;
-  controls.minDistance = globeFitDistance(camera.fov, 1);
-  controls.maxDistance = controls.minDistance * 1.65;
+  controls.minDistance = CLOSE_GLOBE_DISTANCE;
+  controls.maxDistance = fitDistance * 1.65;
   controls.rotateSpeed = 0.55;
   scene.add(new THREE.HemisphereLight(0xcffaff, 0x1c4866, 2.4));
   const sun = new THREE.DirectionalLight(0xffffff, 2);
@@ -259,6 +267,17 @@ export async function createGlobe(container, onSelect) {
       );
     }
     controls.update();
+    const markerScale = Math.min(
+      1,
+      Math.max(0.04, (camera.position.length() - 1) / (fitDistance - 1)),
+    );
+    petMarker.scale.set(0.19 * markerScale, 0.1425 * markerScale, 1);
+    halo.scale.multiplyScalar(markerScale);
+    selectionPin.scale.setScalar(markerScale);
+    homeMarker.scale.setScalar(markerScale);
+    destinationMarker.scale.setScalar(markerScale);
+    for (const marker of markers) marker.scale.setScalar(markerScale);
+    for (const label of labels) label.scale.set(0.66 * markerScale, 0.124 * markerScale, 1);
     for (const item of neighborMarkers.values()) {
       item.marker.position.lerp(item.target, Math.min(1, timer.getDelta() * 2));
       item.marker.position.setLength(1.035);
@@ -319,8 +338,9 @@ export async function createGlobe(container, onSelect) {
     if (!rect.width || !rect.height) return;
     renderer.setSize(rect.width, rect.height);
     camera.aspect = rect.width / rect.height;
-    controls.minDistance = globeFitDistance(camera.fov, camera.aspect);
-    controls.maxDistance = controls.minDistance * 1.65;
+    fitDistance = globeFitDistance(camera.fov, camera.aspect);
+    controls.minDistance = CLOSE_GLOBE_DISTANCE;
+    controls.maxDistance = fitDistance * 1.65;
     camera.far = Math.max(20, controls.maxDistance + 2);
     camera.position.setLength(
       Math.max(controls.minDistance, Math.min(controls.maxDistance, camera.position.length())),
@@ -329,11 +349,40 @@ export async function createGlobe(container, onSelect) {
     controls.update();
   }
   new ResizeObserver(resize).observe(container);
+  const selectionPin = new THREE.Group();
+  const pinMaterial = new THREE.MeshBasicMaterial({ color: 0xffc881 });
+  const pinHead = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 8), pinMaterial);
+  pinHead.position.z = 0.095;
+  const pinStem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.004, 0.09, 8), pinMaterial);
+  pinStem.rotation.x = Math.PI / 2;
+  pinStem.position.z = 0.045;
+  selectionPin.add(pinHead, pinStem);
+  selectionPin.visible = false;
+  scene.add(selectionPin);
+  function pin(point) {
+    selectionPin.position.copy(toVector(point, 1.015));
+    selectionPin.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 0, 1),
+      toVector(point).normalize(),
+    );
+    selectionPin.visible = true;
+  }
   let pointerStart;
+  const pointers = new Set();
+  let multiTouch = false;
+  renderer.domElement.addEventListener('pointercancel', () => {
+    pointers.clear();
+    pointerStart = null;
+  });
   renderer.domElement.addEventListener('pointerdown', (event) => {
+    pointers.add(event.pointerId);
+    if (pointers.size === 1) multiTouch = false;
+    else multiTouch = true;
     pointerStart = [event.clientX, event.clientY];
   });
   renderer.domElement.addEventListener('pointerup', (event) => {
+    pointers.delete(event.pointerId);
+    if (multiTouch) return;
     if (
       !pointerStart ||
       Math.hypot(event.clientX - pointerStart[0], event.clientY - pointerStart[1]) > 6
@@ -353,6 +402,7 @@ export async function createGlobe(container, onSelect) {
     const hit = hits[0];
     if (hit.object.userData.place) {
       const place = hit.object.userData.place;
+      pin(place.point);
       onSelect({ place: place.id, label: place.name });
       return;
     }
@@ -361,7 +411,12 @@ export async function createGlobe(container, onSelect) {
         (Math.atan2(-normal.z, normal.x) * 180) / Math.PI,
         (Math.asin(normal.y) * 180) / Math.PI,
       ];
-    onSelect({ point, label: seaDescription(point).name });
+    const cell = nearestWaterCell(waterMask, point);
+    if (cell < 0) return;
+    const seaPoint = gridPoint(waterMask, cell);
+    if (Math.abs(point[1]) > 82.5 || distanceKm(point, seaPoint) > 220) return;
+    pin(seaPoint);
+    onSelect({ point: seaPoint, label: seaDescription(seaPoint).name });
   });
   return {
     zoom(factor) {
@@ -375,7 +430,10 @@ export async function createGlobe(container, onSelect) {
       controls.update();
     },
     selectPlace(place) {
-      camera.position.copy(toVector(place.point, controls.minDistance));
+      pin(place.point);
+      camera.position.copy(
+        toVector(place.point, Math.max(camera.position.length(), CLOSE_GLOBE_DISTANCE)),
+      );
       controls.update();
       destinationMarker.position.copy(toVector(place.point, 1.04));
       destinationMarker.visible = true;
@@ -390,7 +448,7 @@ export async function createGlobe(container, onSelect) {
     focus() {
       if (journey) {
         camera.position.copy(
-          toVector(positionOnJourney(journey, Date.now() + clockOffset), controls.minDistance),
+          toVector(positionOnJourney(journey, Date.now() + clockOffset), fitDistance),
         );
         controls.update();
       }

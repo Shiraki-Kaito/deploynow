@@ -72,7 +72,7 @@
       <button id="find-pet" class="text-button">地図で居場所を見る ↗</button>
     </section>
     <aside id="travel-view-controls" hidden aria-label="旅先の海中">
-      <small>SWIMMING SOMEWHERE / 旅先に会いに</small><strong id="travel-location"></strong><p id="travel-current"></p>
+      <small>SWIMMING SOMEWHERE / 旅先に会いに</small><strong id="travel-location"></strong><button id="travel-details-toggle" aria-expanded="false" aria-label="旅先の詳細を表示">詳細</button><p id="travel-current"></p>
       <button id="travel-map">地図で居場所を見る</button><button id="back-to-tank">水槽に戻る</button>
       <p class="note">世界の海をイメージした景色。名前のある子は、同じ海を旅する誰かのペットです。</p>
     </aside>
@@ -90,7 +90,7 @@
           <path d="M6 21c2 7 18 7 20 0M6 21h20M11 16l2-3M21 12l-2-3" />
           <circle cx="16" cy="6" r="1" /></svg
         ><span>ごはん</span></button
-      ><button id="photo">
+      ><button id="photo" aria-label="撮影">
         <svg viewBox="0 0 32 32">
           <path d="M5 11h6l2-4h6l2 4h6v15H5Z" />
           <circle cx="16" cy="18" r="5" /></svg
@@ -155,7 +155,7 @@
       <p class="globe-caption">
         <span class="warm-dot"></span> 暖流 <span class="cold-dot"></span> 寒流
         <span class="pet-dot"></span>
-        うちの子と経路 <span class="home-dot"></span> 水槽 <span class="destination-dot"></span> 行き先<br />主要海流を参考にした簡略表現です。実測海況ではありません。海をクリックして行き先も選べます。
+        うちの子と経路 <span class="home-dot"></span> 水槽 <span class="destination-dot"></span> 行き先<br />主要海流を参考にした簡略表現です。実測海況ではありません。海をタップして目的地のピンを置けます。ピンチや＋で近づけます。
       </p>
     </section>
     <section id="history-panel" class="screen-panel" aria-label="旅の記録" hidden>
@@ -163,7 +163,7 @@
         <p class="eyebrow">LITTLE MOMENTS, BIG OCEAN</p>
         <h1>旅の記録</h1>
         <p class="intro">あの海も、あの出会いも。</p>
-        <div id="history-list"></div>
+        <section id="journal-summary" aria-label="旅のスタンプ帳"></section><div id="journal-filters" aria-label="思い出の種類"></div><div id="history-list"></div>
       </div>
     </section>
     <dialog id="tank-dialog" aria-labelledby="tank-title">

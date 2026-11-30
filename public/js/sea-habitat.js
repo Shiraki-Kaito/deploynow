@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createTank } from './tank.js';
+import { createShipwreck } from './sea-landmarks.js';
 import { wrapTravelDepth } from './travel-motion.js';
 
 /** 水槽と同じサンゴ・海藻を沖の景色として配置し、遊泳域の外に保つ。 */
@@ -7,25 +8,38 @@ export function createSeaHabitat(scene) {
   const tiles = Array.from({ length: 3 }, (_, index) => {
     const root = new THREE.Group();
     scene.add(root);
-    return { root, habitat: createHabitatTile(root), index };
+    return { root, habitat: createHabitatTile(root, index === 1), index };
   });
+  let nextSea = null;
   return {
     set(sea, visible) {
+      if (visible) nextSea = sea;
       for (const tile of tiles) {
         tile.root.visible = visible;
-        tile.habitat.set(sea, visible);
+        if (!visible) continue;
+        if (!tile.sea) {
+          tile.habitat.set(sea, true);
+          tile.sea = sea;
+        }
+        tile.habitat.show();
       }
     },
     update(seconds, distance = 0) {
       for (const tile of tiles) {
         // 24mの景色を連結。画面の後ろに抜けてから遠方の霧へ戻す。
-        tile.root.position.z = wrapTravelDepth(distance + tile.index * 24, -24, 48);
+        const depth = wrapTravelDepth(distance + tile.index * 24, -24, 48);
+        if (tile.depth !== undefined && depth < tile.depth && nextSea) {
+          tile.habitat.set(nextSea, true);
+          tile.sea = nextSea;
+        }
+        tile.depth = depth;
+        tile.root.position.z = depth;
         tile.habitat.update(seconds);
       }
     },
   };
 }
-function createHabitatTile(scene) {
+function createHabitatTile(scene, hasWreck) {
   const ornaments = createTank(scene, { frame: false });
   const ice = new THREE.Group();
   const geometry = new THREE.IcosahedronGeometry(1, 1);
@@ -44,9 +58,20 @@ function createHabitatTile(scene) {
   scene.add(ice);
   ice.visible = false;
   ornaments.show(false);
+  const wreck = createShipwreck();
+  wreck.position.set(11, -1.6, -12);
+  scene.add(wreck);
+  let currentSea;
   let key = '';
   return {
+    show() {
+      ice.visible = currentSea?.biome === 'polar';
+      ornaments.show(currentSea?.biome !== 'polar');
+      wreck.visible = hasWreck && currentSea?.biome !== 'polar';
+    },
     set(sea, visible) {
+      currentSea = sea;
+      wreck.visible = hasWreck && visible && sea.biome !== 'polar';
       ice.visible = visible && sea.biome === 'polar';
       ornaments.show(visible && sea.biome !== 'polar');
       if (!visible || key === `${sea.id}:${sea.biome}`) return;
@@ -61,19 +86,21 @@ function createHabitatTile(scene) {
       ornaments.set({
         decorations: Array.from({ length: 16 }, (_, index) => ({
           id: `habitat-${index}`,
-          type,
+          type: index % 3 === 0 ? 'kelp' : type,
           x: (index % 2 ? 1 : -1) * (7.5 + (index % 4) * 1.1),
           z: -3 - Math.floor(index / 2) * 2.2,
           scale: 0.8 + ((seed + index * 7) % 11) / 10,
           rotation: (seed + index * 47) % 360,
           color:
-            type === 'coral'
-              ? ['#db9d8b', '#d3b16f', '#b78eae'][(index + seed) % 3]
-              : type === 'kelp'
-                ? sea.id === 'sargasso'
-                  ? '#b4a260'
-                  : '#558f68'
-                : '#607d88',
+            index % 3 === 0
+              ? '#558f68'
+              : type === 'coral'
+                ? ['#db9d8b', '#d3b16f', '#b78eae'][(index + seed) % 3]
+                : type === 'kelp'
+                  ? sea.id === 'sargasso'
+                    ? '#b4a260'
+                    : '#558f68'
+                  : '#607d88',
         })),
       });
     },

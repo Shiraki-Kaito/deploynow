@@ -11,7 +11,7 @@ import { SEA_PLACES, positionOnJourney } from '../public/js/world.js';
 import { markerPixels } from '../public/js/fish-marker.js';
 import { createSeaHabitat } from '../public/js/sea-habitat.js';
 
-test('縦長・横長の最大ズームでも大気まで画角内に収まる', () => {
+test('縦長・横長の全体表示では大気まで画角内に収まる', () => {
   for (const aspect of [0.3, 0.5, 1, 1.5, 3, 5]) {
     const distance = globeFitDistance(36, aspect);
     const radiusAngle = Math.asin(1.025 / distance);

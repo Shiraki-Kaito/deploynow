@@ -1,4 +1,4 @@
-import { wrapTravelDepth } from './travel-motion.js';
+import { wrapTravelDepth, backwardFlow } from './travel-motion.js';
 import { createTapGesture } from './tap-gesture.js';
 import { tankViewPose } from './tank-view.js';
 import { createAquariumLighting } from './aquarium-lighting.js';
@@ -28,6 +28,10 @@ export function createOcean(container, initialPet) {
   let pet = initialPet;
   let traveling = false;
   let travelDistance = 0;
+  const travelOffset = new THREE.Vector2();
+  const travelForward = new THREE.Vector3();
+  const scenery = new THREE.Group();
+  const TRAVEL_HEADING = -0.9;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
@@ -108,8 +112,9 @@ export function createOcean(container, initialPet) {
   floorGeometry.computeVertexNormals();
   const causticUniform = { value: 0 },
     causticStrength = { value: 1 },
-    seabedTravel = { value: 0 };
+    seabedTravel = { value: new THREE.Vector2() };
   const floorMaterial = new THREE.MeshStandardMaterial({ color: 0x719e91, roughness: 1 });
+  const floorTargetColor = floorMaterial.color.clone();
   floorMaterial.onBeforeCompile = (shader) => {
     shader.uniforms.oceanTime = causticUniform;
     shader.uniforms.seabedTravel = seabedTravel;
@@ -121,13 +126,14 @@ export function createOcean(container, initialPet) {
         '#include <begin_vertex>\nseaPosition=position;',
       );
     shader.fragmentShader =
-      'uniform float oceanTime; uniform float seabedTravel; uniform float causticStrength; varying vec3 seaPosition;\n' +
+      'uniform float oceanTime; uniform vec2 seabedTravel; uniform float causticStrength; varying vec3 seaPosition;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-    float sandZ = seaPosition.z - seabedTravel;
-    float a=sin(seaPosition.x*3.8+sin(sandZ*2.2+oceanTime*.34));
-    float b=sin(sandZ*4.3+sin(seaPosition.x*2.5-oceanTime*.28));
+    float sandZ = seaPosition.z - seabedTravel.y;
+    float sandX = seaPosition.x - seabedTravel.x;
+    float a=sin(sandX*3.8+sin(sandZ*2.2+oceanTime*.34));
+    float b=sin(sandZ*4.3+sin(sandX*2.5-oceanTime*.28));
     float lightBand=pow(max(0.0,1.0-abs(a+b)*.7),15.0);
     diffuseColor.rgb*=0.9+0.3*lightBand*causticStrength;
   `,
@@ -141,7 +147,8 @@ export function createOcean(container, initialPet) {
   });
   const rocks = [];
   const tank = createTank(scene);
-  const habitat = createSeaHabitat(scene);
+  const habitat = createSeaHabitat(scenery);
+  scene.add(scenery);
   const neighborLabels = document.createElement('div');
   neighborLabels.className = 'ocean-names';
   neighborLabels.setAttribute('aria-label', '同じ海を泳ぐ仲間');
@@ -200,7 +207,10 @@ export function createOcean(container, initialPet) {
   // 透明な光の柱と水中の粒子で、ゲームらしい奥行きを作る。
   const rayStrength = { value: 1 };
   const driftingScenery = [...rocks, ...weeds.map((weed) => weed.group)];
-  for (const mesh of driftingScenery) mesh.userData.travelOriginZ = mesh.position.z;
+  for (const mesh of driftingScenery) {
+    mesh.userData.travelOriginZ = mesh.position.z;
+    scenery.add(mesh);
+  }
   const rayMaterial = new THREE.ShaderMaterial({
     uniforms: { lightStrength: rayStrength },
     transparent: true,
@@ -620,6 +630,19 @@ export function createOcean(container, initialPet) {
       actor.update(dt);
       return;
     }
+    if (traveling && !editing) {
+      // 追従視点では魚を中心に保ち、前進量を景色側へ渡す。
+      desiredRotation.setFromAxisAngle(yAxis, TRAVEL_HEADING);
+      holder.quaternion.slerp(desiredRotation, 1 - Math.exp(-dt * 2));
+      holder.position.lerp(
+        new THREE.Vector3(0, 0.12 + Math.sin(elapsed * 0.7) * 0.06, 0),
+        1 - Math.exp(-dt * 2),
+      );
+      actor.setMotion('swim');
+      actor.drive = { speed: TRAVEL_SCENERY_SPEED / holder.scale.x, turnRate: 0 };
+      actor.update(dt);
+      return;
+    }
     if (relocation) {
       // 模様替えや成長プレビューで重なった時だけ、姿を薄くして安全な場所へ切り替える。
       // 通常の遊泳では座標の押し出し・瞬間的な上下補正を行わない。
@@ -785,12 +808,21 @@ export function createOcean(container, initialPet) {
     const dt = Math.min(MAX_FRAME_SECONDS, timer.getDelta());
     elapsed += dt;
     tank.update(elapsed);
-    if (traveling && !browsing && !editing)
-      travelDistance +=
+    updatePet(dt);
+    if (traveling && !browsing && !editing) {
+      const distance =
         dt * (reducedMotion.matches ? REDUCED_TRAVEL_SCENERY_SPEED : TRAVEL_SCENERY_SPEED);
+      travelDistance += distance;
+      travelForward.set(0, 0, 1).applyQuaternion(holder.quaternion);
+      const heading = Math.atan2(travelForward.x, travelForward.z);
+      scenery.rotation.y = heading + Math.PI;
+      const flow = backwardFlow(heading, distance);
+      travelOffset.x += flow.x;
+      travelOffset.y += flow.z;
+    } else if (!traveling) scenery.rotation.y = 0;
     habitat.update(elapsed, traveling ? travelDistance : 0);
     lighting.update(dt);
-    updatePet(dt);
+    floorMaterial.color.lerp(floorTargetColor, 1 - Math.exp(-dt * 0.45));
     if (followPet && holder.visible && !browsing) {
       const shift = holder.position
         .clone()
@@ -800,7 +832,7 @@ export function createOcean(container, initialPet) {
       camera.position.add(shift);
     }
     causticUniform.value = elapsed;
-    seabedTravel.value = traveling ? travelDistance : 0;
+    seabedTravel.value.copy(traveling ? travelOffset : new THREE.Vector2());
     for (const [id, neighbor] of nearbyActors) {
       neighbor.actor.update(dt);
       const phase = elapsed * 0.12 + neighbor.phase;
@@ -851,7 +883,7 @@ export function createOcean(container, initialPet) {
         ? wrapTravelDepth(mesh.userData.travelOriginZ + travelDistance, -35, 25)
         : mesh.userData.travelOriginZ;
     }
-    particles.rotation.y = Math.sin(elapsed * 0.025) * 0.03;
+    particles.rotation.y = traveling ? scenery.rotation.y : Math.sin(elapsed * 0.025) * 0.03;
     if (elapsed > greetingUntil) $('greeting').classList.add('quiet');
     controls.update();
     renderer.render(scene, camera);
@@ -1102,7 +1134,7 @@ export function createOcean(container, initialPet) {
     habitat.set(value.sea, !config && !browsing);
     if (config) tank.set(config);
     lighting.set(config?.light ?? 'day', palette[0], config?.point?.[0] ?? 0);
-    floorMaterial.color.setHex(
+    floorTargetColor.setHex(
       config ? { pearl: 0xa0c2bd, gold: 0xb5a87c, dark: 0x405c66 }[config.sand] : palette[1],
     );
     for (const rock of rocks) {
@@ -1113,6 +1145,7 @@ export function createOcean(container, initialPet) {
     for (const [index, weed] of weeds.entries()) {
       weed.group.visible =
         !config &&
+        !traveling &&
         (value.sea.biome === 'kelp' ||
           (value.sea.biome === 'reef' && index < 12) ||
           value.sea.id === 'sargasso');

@@ -1,3 +1,4 @@
+import { naturalSurface, erodedRockGeometry, surfaceNoise } from './natural-surfaces.js';
 import { wrapTravelDepth, backwardFlow } from './travel-motion.js';
 import { createTapGesture } from './tap-gesture.js';
 import { tankViewPose } from './tank-view.js';
@@ -15,6 +16,8 @@ import { loadActor, applyAppearance } from './actors.js';
 import { PetReaction, reactionProfile, headingTo } from './pet-reaction.js';
 const $ = (id) => document.getElementById(id);
 const MAX_FRAME_SECONDS = 0.05;
+const NEIGHBOR_TRANSITION_SECONDS = 4;
+const NEIGHBOR_FOG_DISTANCE = 30;
 const WATER_FOG_DENSITY = 0.075;
 const DEFAULT_VIEW_DISTANCE = 5.1;
 // 停止半径0.18の直前で挨拶の向きへ。反応の到着判定0.2より内側に保つ。
@@ -126,7 +129,8 @@ export function createOcean(container, initialPet) {
         '#include <begin_vertex>\nseaPosition=position;',
       );
     shader.fragmentShader =
-      'uniform float oceanTime; uniform vec2 seabedTravel; uniform float causticStrength; varying vec3 seaPosition;\n' +
+      surfaceNoise +
+      '\nuniform float oceanTime; uniform vec2 seabedTravel; uniform float causticStrength; varying vec3 seaPosition;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -135,16 +139,24 @@ export function createOcean(container, initialPet) {
     float a=sin(sandX*3.8+sin(sandZ*2.2+oceanTime*.34));
     float b=sin(sandZ*4.3+sin(sandX*2.5-oceanTime*.28));
     float lightBand=pow(max(0.0,1.0-abs(a+b)*.7),15.0);
-    diffuseColor.rgb*=0.9+0.3*lightBand*causticStrength;
+    // 砂粒と潮の砂紋は海底に固定し、光だけをゆっくり動かす。
+    float sandGrain=marineNoise(vec3(sandX*55.,0.,sandZ*55.));
+    float ripple=.5+.5*sin(sandZ*18.+sin(sandX*.8)*2.);
+    float silt=marineGrain(vec3(sandX*.6,0.,sandZ*.6));
+    diffuseColor.rgb *= .79+.10*sandGrain+.07*ripple+.11*silt;
+    diffuseColor.rgb *= 1.+.15*lightBand*causticStrength;
   `,
       );
   };
   scene.add(new THREE.Mesh(floorGeometry, floorMaterial));
-  const rockMaterial = new THREE.MeshStandardMaterial({
-    color: 0x386f78,
-    roughness: 0.95,
-    flatShading: true,
-  });
+  const rockMaterial = naturalSurface(
+    new THREE.MeshStandardMaterial({
+      color: 0x386f78,
+      roughness: 0.95,
+      flatShading: false,
+    }),
+    'rock',
+  );
   const rocks = [];
   const tank = createTank(scene);
   const habitat = createSeaHabitat(scenery);
@@ -154,7 +166,7 @@ export function createOcean(container, initialPet) {
   neighborLabels.setAttribute('aria-label', '同じ海を泳ぐ仲間');
   container.append(neighborLabels);
   const labelRay = new THREE.Raycaster();
-  const rockGeometry = new THREE.IcosahedronGeometry(1, 1);
+  const rockGeometry = erodedRockGeometry();
   function rock(x, z, size) {
     const mesh = new THREE.Mesh(rockGeometry, rockMaterial);
     mesh.position.set(x, -1.7, z);
@@ -834,10 +846,26 @@ export function createOcean(container, initialPet) {
     causticUniform.value = elapsed;
     seabedTravel.value.copy(traveling ? travelOffset : new THREE.Vector2());
     for (const [id, neighbor] of nearbyActors) {
+      neighbor.presence = THREE.MathUtils.clamp(
+        neighbor.presence + ((neighbor.leaving ? -1 : 1) * dt) / NEIGHBOR_TRANSITION_SECONDS,
+        0,
+        1,
+      );
+      if (neighbor.leaving && neighbor.presence === 0) {
+        scene.remove(neighbor.group);
+        neighbor.actor.dispose();
+        neighbor.label?.remove();
+        nearbyActors.delete(id);
+        continue;
+      }
       neighbor.actor.update(dt);
       const phase = elapsed * 0.12 + neighbor.phase;
       neighbor.group.position.x = neighbor.baseX + Math.sin(phase) * 1.5;
-      neighbor.group.position.z = -4.5 + Math.cos(phase) * 1.2 - neighbor.depth;
+      neighbor.group.position.z =
+        -4.5 +
+        Math.cos(phase) * 1.2 -
+        neighbor.depth -
+        (1 - neighbor.presence) * NEIGHBOR_FOG_DISTANCE;
       neighbor.group.position.y = 0.15 + Math.sin(elapsed * 0.4 + neighbor.phase) * 0.2;
       neighbor.group.rotation.y = Math.atan2(Math.cos(phase) * 1.5, -Math.sin(phase) * 1.2);
       neighbor.group.visible = traveling && !browsing && !editing;
@@ -1062,14 +1090,13 @@ export function createOcean(container, initialPet) {
     const ids = new Set(neighbors.map((item) => item.id));
     for (const [id, item] of nearbyActors)
       if (!ids.has(id)) {
-        scene.remove(item.group);
-        item.actor.dispose();
-        item.label?.remove();
-        nearbyActors.delete(id);
+        // 海域境界で消さず、遠方の霧へ抜けてから資源を解放する。
+        item.leaving = true;
       }
     for (const [index, other] of neighbors.slice(0, 6).entries()) {
       const previous = nearbyActors.get(other.id);
       if (previous && previous.species === other.species) {
+        previous.leaving = false;
         applyAppearance(previous.actor, other);
         previous.group.scale.setScalar((0.85 / previous.actor.length) * other.size);
         if (previous.label) previous.label.textContent = other.name;
@@ -1107,6 +1134,8 @@ export function createOcean(container, initialPet) {
         nearbyActors.set(other.id, {
           actor: next,
           group,
+          presence: 0,
+          leaving: false,
           baseX,
           label,
           depth: index * 0.6,

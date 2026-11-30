@@ -1,3 +1,4 @@
+import { naturalSurface } from './natural-surfaces.js';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { decorationsFor, TANK_FLOOR, DECOR_TYPES } from './tank-layout.js';
@@ -25,6 +26,7 @@ function ornament(type) {
     vertexColors: true,
     side: THREE.DoubleSide,
   });
+  naturalSurface(material, type);
   const add = (geometry, position, scale, rotation = 0) => {
     // 素材内の穏やかな明暗を頂点色で付け、均一なプラスチック感を抑える。
     const positions = geometry.attributes.position,
@@ -51,7 +53,7 @@ function ornament(type) {
     return mesh;
   };
   if (type === 'rock') {
-    const rock = new THREE.IcosahedronGeometry(1, 3),
+    const rock = new THREE.IcosahedronGeometry(1, 7),
       positions = rock.attributes.position;
     for (let i = 0; i < positions.count; i++) {
       const x = positions.getX(i),
@@ -70,7 +72,7 @@ function ornament(type) {
     smoothRock.computeVertexNormals();
     add(smoothRock, [0, 0.27, 0], [0.47, 0.42, 0.36]);
     add(
-      new THREE.IcosahedronGeometry(1, 1).deleteAttribute('uv'),
+      new THREE.IcosahedronGeometry(1, 7).deleteAttribute('uv'),
       [0.24, 0.14, 0.12],
       [0.19, 0.2, 0.22],
     );
@@ -80,12 +82,12 @@ function ornament(type) {
         end = new THREE.Vector3(...to);
       const delta = end.clone().sub(start);
       const mesh = add(
-        new THREE.CylinderGeometry(radius * 0.65, radius, delta.length(), 8),
+        new THREE.CylinderGeometry(radius * 0.65, radius, delta.length(), 12, 3),
         start.clone().add(end).multiplyScalar(0.5).toArray(),
         [1, 1, 1],
       );
       mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
-      add(new THREE.SphereGeometry(radius * 0.7, 8, 6), to, [1, 1, 1]);
+      add(new THREE.SphereGeometry(radius * 0.7, 12, 8), to, [1, 1, 1]);
     };
     // 一本の根元から、太さを変えながら連続して分岐させる。
     for (let i = 0; i < 5; i++) {
@@ -97,11 +99,24 @@ function ornament(type) {
       branch(joint, tip, 0.035);
       branch(joint, [Math.cos(angle + 0.6) * 0.32, 0.85, Math.sin(angle + 0.6) * 0.32], 0.027);
       branch(tip, [tip[0] * 0.8, tip[1] + 0.15, tip[2] * 0.8], 0.022);
+      for (let j = 0; j < 3; j++) {
+        const side = angle + (j - 1) * 0.7;
+        const origin = [
+          joint[0] * 0.5 + tip[0] * 0.5,
+          joint[1] * 0.5 + tip[1] * 0.5,
+          joint[2] * 0.5 + tip[2] * 0.5,
+        ];
+        branch(
+          origin,
+          [Math.cos(side) * 0.28, origin[1] + 0.16 + j * 0.035, Math.sin(side) * 0.28],
+          0.015,
+        );
+      }
     }
   } else {
     for (let i = 0; i < 5; i++) {
       const height = 1.1 + (i % 3) * 0.2;
-      const geometry = new THREE.PlaneGeometry(0.2, height, 4, 12);
+      const geometry = new THREE.PlaneGeometry(0.2, height, 8, 24);
       const vertices = geometry.attributes.position;
       for (let vertex = 0; vertex < vertices.count; vertex++) {
         const t = THREE.MathUtils.clamp((vertices.getY(vertex) + height / 2) / height, 0, 1);
@@ -114,7 +129,7 @@ function ornament(type) {
           vertices.getX(vertex) * Math.pow(Math.sin(Math.PI * t), 0.6) +
             Math.sin(t * 5 + i) * 0.06 * t,
         );
-        vertices.setZ(vertex, Math.sin(t * 4 + i) * 0.06 * t);
+        vertices.setZ(vertex, (Math.sin(t * 4 + i) * 0.06 + Math.sin(t * 23 + i) * 0.012) * t);
       }
       geometry.computeVertexNormals();
       // 揺れの支点を葉の中心ではなく、砂に付いた根元へ移す。

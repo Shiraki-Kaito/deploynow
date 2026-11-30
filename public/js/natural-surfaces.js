@@ -1,0 +1,77 @@
+import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+export const surfaceNoise = `
+float marineHash(vec3 p) { p=fract(p*.1031); p+=dot(p,p.yzx+33.33); return fract((p.x+p.y)*p.z); }
+float marineNoise(vec3 p) {
+  vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(mix(marineHash(i),marineHash(i+vec3(1,0,0)),f.x),mix(marineHash(i+vec3(0,1,0)),marineHash(i+vec3(1,1,0)),f.x),f.y),mix(mix(marineHash(i+vec3(0,0,1)),marineHash(i+vec3(1,0,1)),f.x),mix(marineHash(i+vec3(0,1,1)),marineHash(i+vec3(1,1,1)),f.x),f.y),f.z);
+}
+float marineGrain(vec3 p) { return .57*marineNoise(p)+.28*marineNoise(p*2.03)+.15*marineNoise(p*4.07); }
+`;
+const patterns = {
+  rock: 'marineGrain(p*9.)*.65 + marineNoise(vec3(p.x*3., p.y*34., p.z*3.))*.35',
+  wood: 'marineGrain(vec3(p.x*28.,p.y*28.,p.z*1.8))*.7 + .3*pow(abs(sin(p.x*72.+marineNoise(p*2.)*5.)),8.)',
+  coral: 'marineGrain(p*30.)*.65 + .35*pow(marineNoise(p*95.),3.)',
+  kelp: '.5+.25*sin(p.x*120.+p.y*4.)+.25*marineNoise(p*18.)',
+};
+/** UVの継ぎ目に依存しない地層・木目・ポリプ・葉脈の色と微細な凹凸。画像資源を持たない。 */
+export function naturalSurface(material, kind) {
+  const pattern = patterns[kind] ?? patterns.rock;
+  const bump = kind === 'rock' ? 0.035 : kind === 'wood' ? 0.018 : 0.006;
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'varying vec3 marinePosition;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nmarinePosition=position;',
+      );
+    shader.fragmentShader =
+      'varying vec3 marinePosition;\n' +
+      surfaceNoise +
+      `\nfloat marineRelief(vec3 p) { return ${pattern}; }\n` +
+      shader.fragmentShader;
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+      float relief=marineRelief(marinePosition);
+      diffuseColor.rgb *= mix(vec3(.57,.62,.59),vec3(1.08,1.04,.93),relief);
+    `,
+      )
+      .replace(
+        '#include <normal_fragment_begin>',
+        `#include <normal_fragment_begin>
+      vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition);
+      vec3 rx=cross(sy,normal), ry=cross(normal,sx);
+      float determinant=dot(sx,rx);
+      vec3 gradient=dFdx(relief)*rx+dFdy(relief)*ry;
+      normal=normalize(abs(determinant)*normal-sign(determinant)*gradient*${bump.toFixed(3)});
+    `,
+      );
+  };
+  material.customProgramCacheKey = () => `marine-surface-${kind}-1`;
+  return material;
+}
+
+/** 浸食された不規則な岩。共通頂点を共有して三角面の陰影を消す。 */
+export function erodedRockGeometry(detail = 10) {
+  const source = new THREE.IcosahedronGeometry(1, detail);
+  const positions = source.attributes.position;
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i),
+      y = positions.getY(i),
+      z = positions.getZ(i);
+    const erosion =
+      0.9 +
+      0.09 * Math.sin(x * 4.3 + z * 2.8) * Math.cos(y * 5.1 - z * 1.9) +
+      0.035 * Math.sin(x * 13 + y * 9) * Math.cos(z * 11);
+    positions.setXYZ(i, x * erosion, Math.max(-0.66, y * erosion), z * erosion);
+  }
+  source.deleteAttribute('normal');
+  source.deleteAttribute('uv');
+  const result = mergeVertices(source);
+  source.dispose();
+  result.computeVertexNormals();
+  return result;
+}

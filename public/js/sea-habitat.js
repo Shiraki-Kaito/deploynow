@@ -8,7 +8,7 @@ export function createSeaHabitat(scene) {
   const tiles = Array.from({ length: 3 }, (_, index) => {
     const root = new THREE.Group();
     scene.add(root);
-    return { root, habitat: createHabitatTile(root, index === 1), index };
+    return { root, habitat: createHabitatTile(root, index === 0), index };
   });
   let nextSea = null;
   return {
@@ -59,7 +59,7 @@ function createHabitatTile(scene, hasWreck) {
   ice.visible = false;
   ornaments.show(false);
   const wreck = createShipwreck();
-  wreck.position.set(11, -1.6, -12);
+  wreck.position.set(8.8, -1.6, -12);
   scene.add(wreck);
   let currentSea;
   let key = '';

@@ -45,9 +45,20 @@ test('水槽から初めて旅へ入っても背景を生成し、海域変更�
 });
 test('沈没船は有限の形状で、航路脇へ置くと中央を塞がない', () => {
   const wreck = createShipwreck();
-  wreck.position.set(11, -1.6, -12);
+  wreck.position.set(8.8, -1.6, -12);
   const box = new THREE.Box3().setFromObject(wreck);
   assert.ok(box.min.x > 3 && Number.isFinite(box.max.y));
+  let meshes = 0,
+    vertices = 0;
+  wreck.traverse((part) => {
+    if (!part.isMesh) return;
+    meshes++;
+    vertices += part.geometry.attributes.position.count;
+    for (const attribute of ['position', 'normal'])
+      assert.ok(part.geometry.attributes[attribute].array.every(Number.isFinite));
+  });
+  assert.ok(meshes <= 5, '細部を材質ごとにまとめ、描画呼び出しを抑える');
+  assert.ok(vertices > 10000, '船体の曲面と細部の形状を保持する');
 });
 test('訪れた海のスタンプを重複させず、出航と出会いを区別する', () => {
   const events = [

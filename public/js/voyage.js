@@ -1,4 +1,4 @@
-import { SEA_PLACES, positionOnJourney, seaDescription, currentAt } from './world.js';
+import { SEA_PLACES, positionOnJourney, seaDescription, currentAt, distanceKm } from './world.js';
 
 // 海域をイメージしたゲームの景色。実際の海底地形・生息分布の再現ではない。
 const descriptions = {
@@ -97,4 +97,15 @@ export function globeFitDistance(fovDegrees, aspect) {
   const vertical = (fovDegrees * Math.PI) / 360;
   const halfAngle = Math.min(vertical, Math.atan(Math.tan(vertical) * Math.max(0.01, aspect)));
   return 1.08 / Math.sin(halfAngle);
+}
+
+/** 選択地点への出発操作の表示。保存済みの旅を正として再表示や再読込にも対応する。 */
+export function departureState(pet, point, pending = false) {
+  if (pending) return { disabled: true, label: '行き先を設定しています…' };
+  const headingThere =
+    pet.phase === 'outbound' && point && distanceKm(point, pet.journey.points.at(-1)) < 1;
+  return {
+    disabled: !!headingThere,
+    label: headingThere ? '✓ この海へ向かっています' : 'この海へ遊びに行く',
+  };
 }

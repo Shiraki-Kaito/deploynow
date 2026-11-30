@@ -1,10 +1,10 @@
-import { SEA_GUIDES, seaGuide } from './voyage.js';
+import { seaGuide } from './voyage.js';
 
-/** 写真・解説付きの海域選択と、選択中のプレビューを担当する。 */
-export function createSeaChooser(onSelect) {
-  const grid = document.getElementById('sea-cards');
+/** 地球儀で選んだ海の写真・解説ダイアログを担当する。 */
+export function createSeaChooser() {
   const preview = document.getElementById('destination-preview');
-  let selected = 'hawaii';
+  const dialog = document.getElementById('sea-dialog');
+  document.getElementById('close-sea').onclick = () => dialog.close();
   function content(place, compact = false) {
     const guide = seaGuide(place);
     const fragment = document.createDocumentFragment();
@@ -37,24 +37,10 @@ export function createSeaChooser(onSelect) {
     }
     return fragment;
   }
-  for (const guide of SEA_GUIDES) {
-    const button = document.createElement('button');
-    button.className = 'sea-card';
-    button.dataset.sea = guide.id;
-    button.setAttribute('aria-label', guide.name + 'を選ぶ');
-    button.append(content(guide));
-    button.onclick = () => {
-      select(guide);
-      onSelect(guide);
-    };
-    grid.append(button);
-  }
   function select(place) {
-    selected = place.id;
+    document.getElementById('sea-dialog-title').textContent = place.name;
     preview.replaceChildren(content(place, true));
-    for (const button of grid.children)
-      button.setAttribute('aria-pressed', String(button.dataset.sea === selected));
+    if (!dialog.open) dialog.showModal();
   }
-  select(SEA_GUIDES.find((place) => place.id === selected));
   return { select };
 }

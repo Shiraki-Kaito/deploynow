@@ -40,6 +40,10 @@ export function naturalSurface(material, kind) {
     `,
       )
       .replace(
+        '#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor*(.84+.2*relief),.45,1.);',
+      )
+      .replace(
         '#include <normal_fragment_begin>',
         `#include <normal_fragment_begin>
       vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition);

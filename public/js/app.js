@@ -7,7 +7,7 @@ import { createSpeciesPicker } from './species-picker.js';
 import { createGlobe } from './globe.js';
 import { SPECIES } from './actors.js';
 import { SEA_PLACES, seaDescription } from './world.js';
-import { voyageEnvironment, voyageNeighbors } from './voyage.js';
+import { voyageEnvironment, voyageNeighbors, departureState } from './voyage.js';
 import { createSeaChooser } from './sea-chooser.js';
 const $ = (id) => document.getElementById(id);
 let state = null,
@@ -72,7 +72,8 @@ $('travel-details-toggle').onclick = () => {
 };
 $('travel-map').onclick = () => showScreen('world');
 let selectedSeaId = 'hawaii';
-const seaChooser = createSeaChooser(chooseSea);
+let departing = false;
+const seaChooser = createSeaChooser();
 const homeUI = createHomeUI({
   getState: () => state,
   getOcean: () => ocean,
@@ -137,6 +138,7 @@ async function accept(result) {
   globe?.update(state.pet, state.serverTime, state.neighbors);
   updateHistory();
   updateJourney();
+  updateDepartureButton();
   $('connection-status').textContent =
     state.storage === 'file' ? 'このパソコンの海 · ドラッグで見回す' : '旅は画面を閉じても続きます';
 }
@@ -393,6 +395,7 @@ async function showScreen(value) {
     else $('nav-' + id).removeAttribute('aria-current');
   }
   if (value === 'world') {
+    $('world-error').textContent = '';
     try {
       if (!globePromise)
         globePromise = createGlobe($('globe'), (selection) => {
@@ -404,6 +407,7 @@ async function showScreen(value) {
             ? SEA_PLACES.find((place) => place.id === selection.place)
             : seaDescription(selection.point);
           seaChooser.select(selectedSea);
+          updateDepartureButton();
           if (selection.place) selectedSeaId = selection.place;
           $('sea-preview').textContent =
             selection.label + 'を選択中。お出かけ先か水槽の場所にできます。';
@@ -413,7 +417,7 @@ async function showScreen(value) {
       globe.show(screen === 'world');
       globe.focus();
     } catch (error) {
-      $('travel-error').textContent = error.message;
+      $('world-error').textContent = error.message;
       globePromise = null;
     }
   } else globe?.show(false);
@@ -422,17 +426,19 @@ for (const id of ['pet', 'world', 'history'])
   $('nav-' + id).onclick = () => {
     if (state) showScreen(id);
   };
-function chooseSea(place) {
-  selectedSeaId = place.id;
-  selectedPoint = null;
-  $('selected-point').hidden = true;
-  $('travel-error').textContent = '';
-  seaChooser.select(place);
-  $('sea-preview').textContent = `${place.name}を選択中。お出かけ先か水槽の場所にできます。`;
-  globe?.selectPlace(place);
+function updateDepartureButton() {
+  if (!state) return;
+  const point =
+    selectedPoint?.point ||
+    SEA_PLACES.find((place) => place.id === (selectedPoint?.place || selectedSeaId))?.point;
+  const buttonState = departureState(state.pet, point, departing);
+  $('depart').disabled = buttonState.disabled;
+  $('depart').textContent = buttonState.label;
+  $('depart').setAttribute('aria-busy', String(departing));
 }
 $('depart').onclick = async () => {
-  $('depart').disabled = true;
+  departing = true;
+  updateDepartureButton();
   $('travel-error').textContent = '';
   try {
     const choice = selectedPoint || { place: selectedSeaId };
@@ -441,7 +447,8 @@ $('depart').onclick = async () => {
   } catch (error) {
     $('travel-error').textContent = error.message;
   } finally {
-    $('depart').disabled = false;
+    departing = false;
+    updateDepartureButton();
   }
 };
 $('place-home').onclick = async () => {

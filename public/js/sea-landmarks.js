@@ -1,3 +1,4 @@
+import { enableSceneryShadows } from './ocean-shadows.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { naturalSurface } from './natural-surfaces.js';
@@ -200,5 +201,6 @@ export function createShipwreck() {
     root.add(new THREE.Mesh(geometry, material));
   }
   root.rotation.set(0.035, 0.25, 0.1);
+  enableSceneryShadows(root);
   return root;
 }

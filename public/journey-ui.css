@@ -638,3 +638,59 @@ body[data-choosing='true'] #travel-view-controls {
 .stamp-book .sea-stamps {
   margin-bottom: 0;
 }
+
+#sea-dialog {
+  width: min(540px, calc(100vw - 28px));
+  max-height: 88dvh;
+  overflow-y: auto;
+  padding: 22px;
+  border: 1px solid #9ddbd788;
+  background: linear-gradient(155deg, #154e60, #052b3e);
+  box-shadow: 0 24px 80px #001725aa;
+}
+#sea-dialog .dialog-head h2 {
+  margin: 0;
+  font-size: 22px;
+}
+#sea-dialog .destination-preview img {
+  height: clamp(150px, 25dvh, 240px);
+}
+#sea-dialog .destination-preview p {
+  font-size: 14px;
+}
+#sea-dialog #depart {
+  width: 100%;
+}
+#sea-dialog #depart:disabled {
+  opacity: 0.85;
+  background: #27646b;
+  color: #e9fff3;
+  cursor: default;
+}
+#sea-dialog .sea-preview {
+  font-size: 12px;
+  line-height: 1.7;
+}
+#sea-dialog::backdrop {
+  background: #001d2d77;
+  backdrop-filter: blur(2px);
+}
+
+.globe-sea-tag {
+  position: absolute;
+  z-index: 2;
+  color: transparent;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.globe-sea-tag:hover {
+  background: #c4fff322;
+}
+.globe-sea-tag:focus-visible {
+  outline: 3px solid #ffdc96;
+  background: #c4fff322;
+}

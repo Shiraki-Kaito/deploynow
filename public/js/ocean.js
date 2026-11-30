@@ -39,6 +39,8 @@ export function createOcean(container, initialPet) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
   renderer.setClearColor(0x167e98);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
   container.append(renderer.domElement);
@@ -91,6 +93,19 @@ export function createOcean(container, initialPet) {
   scene.add(ambient);
   const sun = new THREE.DirectionalLight(0xffe1b5, 3.5);
   sun.position.set(-3, 7, 4);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, {
+    left: -16,
+    right: 16,
+    top: 16,
+    bottom: -16,
+    near: 0.5,
+    far: 55,
+  });
+  sun.shadow.bias = -0.0003;
+  sun.shadow.normalBias = 0.035;
+  sun.shadow.intensity = 0.6;
   scene.add(sun);
   const rim = new THREE.DirectionalLight(0x43d5e6, 2);
   rim.position.set(3, 2, -4);
@@ -131,9 +146,10 @@ export function createOcean(container, initialPet) {
     shader.fragmentShader =
       surfaceNoise +
       '\nuniform float oceanTime; uniform vec2 seabedTravel; uniform float causticStrength; varying vec3 seaPosition;\n' +
-      shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
+      shader.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
     float sandZ = seaPosition.z - seabedTravel.y;
     float sandX = seaPosition.x - seabedTravel.x;
     float a=sin(sandX*3.8+sin(sandZ*2.2+oceanTime*.34));
@@ -141,14 +157,28 @@ export function createOcean(container, initialPet) {
     float lightBand=pow(max(0.0,1.0-abs(a+b)*.7),15.0);
     // 砂粒と潮の砂紋は海底に固定し、光だけをゆっくり動かす。
     float sandGrain=marineNoise(vec3(sandX*55.,0.,sandZ*55.));
-    float ripple=.5+.5*sin(sandZ*18.+sin(sandX*.8)*2.);
+    float ripple=.5+.5*sin(sandZ*18.+sin(sandX*.8)*2.+marineNoise(vec3(sandX*.9,0.,sandZ*.9))*1.5);
     float silt=marineGrain(vec3(sandX*.6,0.,sandZ*.6));
-    diffuseColor.rgb *= .79+.10*sandGrain+.07*ripple+.11*silt;
+    float mineral=marineNoise(vec3(sandX*110.,0.,sandZ*110.));
+    diffuseColor.rgb *= mix(vec3(.68,.73,.70),vec3(1.03,.98,.86),silt);
+    diffuseColor.rgb *= .84+.11*sandGrain+.10*ripple+.06*mineral;
     diffuseColor.rgb *= 1.+.15*lightBand*causticStrength;
   `,
-      );
+        )
+        .replace(
+          '#include <normal_fragment_begin>',
+          `#include <normal_fragment_begin>
+        float sandHeight=.015*ripple+.003*sandGrain;
+        vec3 surfaceX=dFdx(-vViewPosition), surfaceY=dFdy(-vViewPosition);
+        vec3 slopeX=cross(surfaceY,normal), slopeY=cross(normal,surfaceX);
+        float area=dot(surfaceX,slopeX);
+        normal=normalize(abs(area)*normal-sign(area)*(dFdx(sandHeight)*slopeX+dFdy(sandHeight)*slopeY));
+      `,
+        );
   };
-  scene.add(new THREE.Mesh(floorGeometry, floorMaterial));
+  const seabed = new THREE.Mesh(floorGeometry, floorMaterial);
+  seabed.receiveShadow = true;
+  scene.add(seabed);
   const rockMaterial = naturalSurface(
     new THREE.MeshStandardMaterial({
       color: 0x386f78,
@@ -169,6 +199,7 @@ export function createOcean(container, initialPet) {
   const rockGeometry = erodedRockGeometry();
   function rock(x, z, size) {
     const mesh = new THREE.Mesh(rockGeometry, rockMaterial);
+    mesh.castShadow = mesh.receiveShadow = true;
     mesh.position.set(x, -1.7, z);
     mesh.scale.set(size, size * 0.72, size * 0.85);
     mesh.rotation.set(0.2, Math.random() * 6, 0.15);

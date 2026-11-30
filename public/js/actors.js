@@ -1,3 +1,4 @@
+import { attachFishShadows } from './ocean-shadows.js';
 import * as THREE from 'three';
 import { FISH, loadFish, createFish } from '../fish-kit.js';
 import { EXTRA_SPECIES } from './creatures.js';
@@ -41,7 +42,7 @@ export async function loadActor(id) {
     );
   await loading.get(id);
   try {
-    return createFish(id, id === 'great_white' ? 400 : undefined);
+    return attachFishShadows(createFish(id, id === 'great_white' ? 400 : undefined));
   } catch (error) {
     loading.delete(id);
     throw new Error(`${id} のモデルを読み込めませんでした。`, { cause: error });

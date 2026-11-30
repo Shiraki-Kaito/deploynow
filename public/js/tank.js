@@ -1,3 +1,4 @@
+import { enableSceneryShadows } from './ocean-shadows.js';
 import { naturalSurface } from './natural-surfaces.js';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -162,6 +163,7 @@ function ornament(type) {
   shadow.position.y = 0.015;
   shadow.userData.contactShadow = true;
   group.add(shadow);
+  enableSceneryShadows(group);
   return group;
 }
 /** 飾りの描画と資源を所有し、配置変更は同じオブジェクトへ反映する。 */

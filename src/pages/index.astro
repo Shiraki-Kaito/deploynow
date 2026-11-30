@@ -127,6 +127,7 @@
         <h1>うちの子の、海の地図。</h1>
         <p>水槽から出かけて、また帰ってくる。いまどこにいるか見てみよう。</p>
       </div>
+      <p id="world-error" class="error" role="status"></p>
       <div id="globe" aria-label="ドラッグで回せる地球儀"></div>
       <div class="globe-tools">
         <button id="globe-focus">うちの子の場所へ</button
@@ -139,15 +140,7 @@
         <p id="journey-time"></p>
         <progress id="journey-progress" max="1" value="0"></progress
         ><button id="watch-from-map" class="save" hidden>いま泳いでいる海へ潜る ↓</button>
-        <h3 id="sea-candidates-title">次は、どんな海へ？</h3>
-        <p class="note">写真付きの候補を選んでください。上下にスクロールすると16の海を見られます。写真は各環境の代表イメージです。</p>
-        <div id="sea-cards" aria-labelledby="sea-candidates-title"></div>
-        <article id="destination-preview" class="destination-preview"></article>
-        <div id="selected-point" hidden></div>
-        <p id="sea-preview" class="sea-preview"></p>
-        <button id="depart" class="save">この海へ遊びに行く</button>
-        <button id="place-home" class="text-button">ここに自分の水槽を置く</button>
-        <p id="travel-error" class="error" role="status"></p>
+        <p class="note">地球儀の海の名前をタップすると、写真と解説から行き先を選べます。</p>
         <p class="note">
           水槽で30分ほど過ごすと、自分でお出かけ。片道は最大15分のゲーム時間です。帰宅後はまた水槽で休みます。
         </p>
@@ -166,6 +159,15 @@
         <section id="journal-summary" aria-label="旅のスタンプ帳"></section><div id="journal-filters" aria-label="思い出の種類"></div><div id="history-list"></div>
       </div>
     </section>
+    <dialog id="sea-dialog" aria-labelledby="sea-dialog-title">
+      <div class="dialog-head"><h2 id="sea-dialog-title">選んだ海</h2><button id="close-sea" class="close" aria-label="海の案内を閉じる">×</button></div>
+      <article id="destination-preview" class="destination-preview"></article>
+      <p id="selected-point" hidden></p>
+      <p id="sea-preview" class="sea-preview"></p>
+      <button id="depart" class="save">この海へ遊びに行く</button>
+      <button id="place-home" class="text-button">ここに自分の水槽を置く</button>
+      <p id="travel-error" class="error" role="status" aria-live="polite"></p>
+    </dialog>
     <dialog id="tank-dialog" aria-labelledby="tank-title">
       <form id="tank-form">
         <div class="tank-editor-head">

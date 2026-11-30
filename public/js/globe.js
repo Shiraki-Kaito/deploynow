@@ -164,6 +164,18 @@ export async function createGlobe(container, onSelect) {
     scene.add(marker);
     markers.push(marker);
     const label = makeLabel(place.name);
+    label.userData.place = place;
+    const button = document.createElement('button');
+    button.className = 'globe-sea-tag';
+    button.textContent = place.name;
+    button.setAttribute('aria-label', place.name + 'の写真と解説を開く');
+    button.hidden = true;
+    button.onclick = () => {
+      pin(place.point);
+      onSelect({ place: place.id, label: place.name });
+    };
+    container.append(button);
+    label.userData.button = button;
     label.position.copy(toVector(place.point, 1.06));
     label.center.set(0.5, -0.25);
     scene.add(label);
@@ -306,7 +318,10 @@ export async function createGlobe(container, onSelect) {
       ...labels.filter((label) => label !== petLabel && label !== homeLabel),
     ];
     for (const label of ordered) {
-      if (!label.visible) continue;
+      if (!label.visible) {
+        if (label.userData.button) label.userData.button.hidden = true;
+        continue;
+      }
       const point = label.position.clone().project(camera);
       const depth = -label.position.clone().applyMatrix4(camera.matrixWorldInverse).z;
       const projectedHeight =
@@ -329,7 +344,20 @@ export async function createGlobe(container, onSelect) {
         box.right <= container.clientWidth &&
         box.top >= 0 &&
         box.bottom <= container.clientHeight;
-      if (label.visible) occupied.push(box);
+      if (label.userData.button) label.userData.button.hidden = !label.visible;
+      if (label.visible) {
+        occupied.push(box);
+        if (label.userData.button) {
+          const button = label.userData.button;
+          button.hidden = false;
+          Object.assign(button.style, {
+            left: `${left}px`,
+            top: `${top}px`,
+            width: `${width}px`,
+            height: `${height}px`,
+          });
+        }
+      }
     }
     renderer.render(scene, camera);
   });
@@ -397,7 +425,11 @@ export async function createGlobe(container, onSelect) {
       ),
       camera,
     );
-    const hits = ray.intersectObjects([sphere, ...markers]);
+    // 表示中の名札を優先。裏側・間引かれた名札には反応しない。
+    const tagHits = ray.intersectObjects(
+      labels.filter((label) => label.visible && label.userData.place),
+    );
+    const hits = tagHits.length ? tagHits : ray.intersectObjects([sphere, ...markers]);
     if (!hits.length) return;
     const hit = hits[0];
     if (hit.object.userData.place) {

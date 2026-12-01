@@ -1,3 +1,4 @@
+import { seaProfile } from './sea-profiles.js';
 import { neighborPose } from './neighbor-motion.js';
 import { naturalSurface, erodedRockGeometry, surfaceNoise } from './natural-surfaces.js';
 import { wrapTravelDepth, backwardFlow } from './travel-motion.js';
@@ -1193,7 +1194,10 @@ export function createOcean(container, initialPet) {
       cold: [0x22516b, 0x627880],
       polar: [0x3b788e, 0xa1b7b5],
     };
-    const palette = palettes[value.sea.biome] || palettes.blue;
+    const profile = seaProfile(value.sea);
+    const palette = value.home
+      ? palettes[value.sea.biome] || palettes.blue
+      : [profile.water, profile.sand];
     const config = value.home;
     tank.show(!browsing && !!config);
     habitat.set(value.sea, !config && !browsing);

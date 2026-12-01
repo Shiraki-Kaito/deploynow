@@ -1,3 +1,4 @@
+import { seaProfile } from './sea-profiles.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { naturalSurface, erodedRockGeometry } from './natural-surfaces.js';
@@ -139,16 +140,16 @@ export function createSeafloorDetails(parent, seed = 1) {
       erodedRockGeometry(4),
       0x737e75,
       'rock',
-      90,
+      180,
       0.15,
       0.4,
       ['reef', 'blue', 'cold', 'kelp', 'polar'],
     ],
-    ['shells', shell(), 0xb9b29b, 'rock', 28, 0.6, 1.1, ['reef', 'blue', 'cold', 'kelp']],
-    ['plate-coral', plateCoral(), 0x9e9077, 'coral', 20, 0.7, 1.4, ['reef']],
-    ['tube-sponges', sponge(), 0xa78b63, 'coral', 22, 0.7, 1.3, ['reef', 'blue']],
-    ['sea-fans', seaFan(), 0x926c69, 'coral', 12, 0.65, 1.2, ['reef']],
-    ['seagrass', grassClump(), 0x5e7960, 'kelp', 100, 0.7, 1.6, ['reef', 'kelp']],
+    ['shells', shell(), 0xb9b29b, 'rock', 44, 0.6, 1.1, ['reef', 'blue', 'cold', 'kelp']],
+    ['plate-coral', plateCoral(), 0x9e9077, 'coral', 44, 0.7, 1.4, ['reef']],
+    ['tube-sponges', sponge(), 0xa78b63, 'coral', 44, 0.7, 1.3, ['reef', 'blue']],
+    ['sea-fans', seaFan(), 0x926c69, 'coral', 30, 0.65, 1.2, ['reef']],
+    ['seagrass', grassClump(), 0x5e7960, 'kelp', 180, 0.7, 1.6, ['reef', 'kelp']],
   ];
   for (const [name, geometry, color, kind, count, minScale, maxScale, biomes] of definitions) {
     const material = naturalSurface(
@@ -200,8 +201,34 @@ export function createSeafloorDetails(parent, seed = 1) {
     update(seconds) {
       swayTime.value = seconds;
     },
-    set(biome) {
-      for (const { mesh, biomes } of entries) mesh.visible = biomes.includes(biome);
+    set(sea) {
+      if (typeof sea === 'string') {
+        for (const { mesh, biomes } of entries) mesh.visible = biomes.includes(sea);
+        return;
+      }
+      const profile = seaProfile(sea);
+      entries.forEach(({ mesh }, index) => {
+        mesh.count = profile.density[index];
+        mesh.visible = mesh.count > 0;
+        // 航路内は海底すれすれの小片だけにし、魚の遊泳空間を確保する。
+        if (index <= 1) {
+          const random = randomSequence(seed + index * 109 + 31);
+          const transform = new THREE.Object3D();
+          for (let i = 0; i < Math.floor(mesh.count / 3); i++) {
+            transform.position.set((random() - 0.5) * 9, -1.58, -24 + random() * 24);
+            transform.rotation.set(0, random() * Math.PI * 2, 0);
+            const width = index === 0 ? 0.1 + random() * 0.12 : 0.5 + random() * 0.4;
+            transform.scale.set(width, index === 0 ? 0.06 : 0.3, width);
+            transform.updateMatrix();
+            mesh.setMatrixAt(i, transform.matrix);
+          }
+          mesh.instanceMatrix.needsUpdate = true;
+          mesh.computeBoundingSphere();
+        }
+        if (index === 0) mesh.material.color.setHex(profile.rock);
+        if (index >= 2 && index <= 4) mesh.material.color.setHex(profile.coral);
+        if (index === 5) mesh.material.color.setHex(profile.plant);
+      });
     },
     dispose() {
       root.removeFromParent();

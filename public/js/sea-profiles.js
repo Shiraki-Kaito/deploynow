@@ -1,0 +1,87 @@
+/** 実際の海域の特徴を参考にした景観設定。測量データの再現ではない。 */
+const profile = (water, sand, rock, plant, relief, vegetation, density, coral = 0xa99380) => ({
+  water,
+  sand,
+  rock,
+  plant,
+  relief,
+  vegetation,
+  density,
+  coral,
+});
+// density: 小石・貝殻・テーブルサンゴ・海綿・ウミウチワ・海草の順。
+export const SEA_PROFILES = {
+  okinawa: profile(
+    0x197f95,
+    0x9cbaaa,
+    0x7d8b76,
+    0x62835c,
+    0.8,
+    'grass',
+    [120, 40, 32, 18, 12, 150],
+    0xb4a18c,
+  ),
+  palau: profile(
+    0x176e7b,
+    0x739a8b,
+    0x567e70,
+    0x487454,
+    1.8,
+    'grass',
+    [110, 24, 40, 30, 24, 90],
+    0xa88f9e,
+  ),
+  coral: profile(
+    0x237d9b,
+    0x9eaea0,
+    0x7c8b82,
+    0x678971,
+    1.1,
+    'grass',
+    [100, 32, 44, 26, 26, 80],
+    0xc3a28f,
+  ),
+  hawaii: profile(0x155773, 0x536d70, 0x343f43, 0x50796a, 2.1, 'sparse', [160, 20, 12, 16, 0, 35]),
+  galapagos: profile(
+    0x276d78,
+    0x687d78,
+    0x525c55,
+    0x66825a,
+    1.6,
+    'sparse',
+    [150, 32, 0, 12, 0, 60],
+  ),
+  patagonia: profile(0x345e6c, 0x788681, 0x66716b, 0x646e48, 1.2, 'kelp', [170, 38, 0, 8, 0, 90]),
+  cape: profile(0x306c69, 0x748572, 0x536c59, 0x707b3f, 1.5, 'kelp', [130, 40, 0, 12, 0, 170]),
+  maldives: profile(
+    0x278d9e,
+    0xb6c8b3,
+    0x8e9d86,
+    0x6f9574,
+    0.55,
+    'grass',
+    [70, 44, 22, 12, 8, 100],
+    0xbfae96,
+  ),
+  caribbean: profile(
+    0x287d90,
+    0x9fb7a0,
+    0x8b9581,
+    0x5c8768,
+    0.9,
+    'grass',
+    [90, 36, 24, 44, 30, 140],
+    0xa58b9d,
+  ),
+  azores: profile(0x234f76, 0x536b7b, 0x475666, 0x6b806b, 2.7, 'sparse', [140, 18, 0, 28, 0, 28]),
+  norway: profile(0x315866, 0x687875, 0x4e6064, 0x68733d, 3.2, 'kelp', [160, 32, 0, 12, 0, 110]),
+  arctic: profile(0x448494, 0x97aaa5, 0x728b8e, 0x73897c, 0.65, 'ice', [140, 0, 0, 0, 0, 0]),
+  southern: profile(0x326a84, 0x8ba2a8, 0x6d7c8b, 0x758875, 2.2, 'ice', [160, 12, 0, 18, 0, 0]),
+  tasman: profile(0x2d7278, 0x738d7c, 0x5e746b, 0x8d8749, 1.1, 'kelp', [120, 38, 0, 18, 0, 180]),
+  bering: profile(0x426a71, 0x87958b, 0x6d7770, 0x6f7e59, 0.85, 'sparse', [180, 44, 0, 12, 0, 50]),
+  sargasso: profile(0x286c7e, 0x688a87, 0x627b70, 0xa39146, 0.5, 'floating', [55, 12, 0, 0, 0, 0]),
+};
+const defaults = { reef: 'okinawa', blue: 'hawaii', kelp: 'cape', cold: 'bering', polar: 'arctic' };
+export function seaProfile(sea) {
+  return SEA_PROFILES[sea.id] ?? SEA_PROFILES[defaults[sea.biome] ?? 'hawaii'];
+}

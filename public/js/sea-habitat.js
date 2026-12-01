@@ -1,3 +1,5 @@
+import { seaProfile } from './sea-profiles.js';
+import { createSeaRelief } from './sea-relief.js';
 import { createSeafloorDetails } from './seafloor-details.js';
 import * as THREE from 'three';
 import { createTank } from './tank.js';
@@ -42,6 +44,7 @@ export function createSeaHabitat(scene) {
 }
 function createHabitatTile(scene, hasWreck, index) {
   const details = createSeafloorDetails(scene, index * 317);
+  const relief = createSeaRelief(scene, index);
   const ornaments = createTank(scene, { frame: false });
   const ice = new THREE.Group();
   const geometry = new THREE.IcosahedronGeometry(1, 1);
@@ -73,12 +76,16 @@ function createHabitatTile(scene, hasWreck, index) {
     },
     set(sea, visible) {
       currentSea = sea;
-      details.set(sea.biome);
+      details.set(sea);
       wreck.visible = hasWreck && visible && sea.biome !== 'polar';
       ice.visible = visible && sea.biome === 'polar';
       ornaments.show(visible && sea.biome !== 'polar');
       if (!visible || key === `${sea.id}:${sea.biome}`) return;
       key = `${sea.id}:${sea.biome}`;
+      const profile = seaProfile(sea);
+      relief.set(sea);
+      ice.scale.y = sea.id === 'southern' ? 1.45 : 1;
+      ice.position.y = sea.id === 'southern' ? -1.6 : 0;
       const seed = [...sea.id].reduce((n, c) => n + c.charCodeAt(0), 0);
       const type =
         sea.biome === 'reef'
@@ -89,27 +96,33 @@ function createHabitatTile(scene, hasWreck, index) {
       ornaments.set({
         decorations: Array.from({ length: 16 }, (_, index) => ({
           id: `habitat-${index}`,
-          type: index % 3 === 0 ? 'kelp' : type,
+          type:
+            index % 3 === 0 && profile.vegetation !== 'floating'
+              ? 'kelp'
+              : type === 'kelp'
+                ? 'rock'
+                : type,
           x: (index % 2 ? 1 : -1) * (7.5 + (index % 4) * 1.1),
           z: -3 - Math.floor(index / 2) * 2.2,
           scale: 0.8 + ((seed + index * 7) % 11) / 10,
           rotation: (seed + index * 47) % 360,
           color:
-            index % 3 === 0
-              ? '#558f68'
+            '#' +
+            (index % 3 === 0 && profile.vegetation !== 'floating'
+              ? profile.plant
               : type === 'coral'
-                ? ['#db9d8b', '#d3b16f', '#b78eae'][(index + seed) % 3]
-                : type === 'kelp'
-                  ? sea.id === 'sargasso'
-                    ? '#b4a260'
-                    : '#558f68'
-                  : '#607d88',
+                ? profile.coral
+                : profile.rock
+            )
+              .toString(16)
+              .padStart(6, '0'),
         })),
       });
     },
     update(seconds) {
       ornaments.update(seconds);
       details.update(seconds);
+      relief.update(seconds);
     },
   };
 }

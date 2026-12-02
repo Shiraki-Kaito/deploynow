@@ -45,7 +45,13 @@ test('月明かりへ滑らかに変わり、昼へ戻すと明るさと水の�
   assert.ok(Math.abs(sun.intensity - 0.6) < 0.001, '開いたままでも夜へ切り替わる');
   lighting.set('auto', 0x167e98, 150, 20 * 3600000);
   for (let i = 0; i < 300; i++) lighting.update(1 / 60, 20 * 3600000);
-  assert.ok(Math.abs(sun.intensity - 2.6) < 0.001, '移動先の経度では朝の光になる');
+  assert.ok(Math.abs(sun.intensity - 2) < 0.001, '移動先の経度では朝の光になる');
+  lighting.setLongitude(-120);
+  for (let i = 0; i < 300; i++) lighting.update(1 / 60, 20 * 3600000);
+  assert.ok(
+    Math.abs(sun.intensity - 3.5) < 0.001,
+    '海域を再設定せず経度だけ更新しても昼夜が追従する',
+  );
   lighting.set('day', 0x167e98);
   for (let i = 0; i < 300; i++) lighting.update(1 / 60, 0);
   assert.ok(Math.abs(sun.intensity - 3.5) < 0.001, '固定照明に戻すと時刻に影響されない');

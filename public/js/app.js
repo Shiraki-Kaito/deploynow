@@ -1,3 +1,4 @@
+import { seaTimeLabel } from './sea-light.js';
 import { createTravelJournal } from './travel-journal.js';
 import { petNameError } from './pet-name.js';
 import { createHomeUI, homeEnvironment } from './home-ui.js';
@@ -32,6 +33,11 @@ function syncOcean(force = false) {
   const environment = travel ? voyageEnvironment(state.pet, now) : homeEnvironment(state.pet);
   document.body.classList.toggle('journey-watching', travel);
   ocean.setTraveling(travel);
+  const longitude = travel ? environment.point[0] : state.pet.home.point[0];
+  ocean.setSeaTime(now, longitude);
+  $('sea-time').textContent =
+    seaTimeLabel(now, longitude) +
+    (!travel && state.pet.home.light !== 'auto' ? ' · 水槽は固定照明' : '');
   const key = `${travel}:${environment.sea.id}:${environment.sea.biome}`;
   if (force || key !== environmentKey) {
     ocean.setEnvironment(environment);
@@ -48,7 +54,7 @@ function syncOcean(force = false) {
   $('watch-from-map').hidden = state.pet.phase === 'home';
   $('travel-location').textContent = environment.sea.name;
   $('travel-current').textContent = travel
-    ? `${environment.current.name} · ${environment.current.strength > 0.4 ? '流れに乗って' : 'ゆったり遊泳中'}`
+    ? `${seaTimeLabel(now, longitude)} / ${environment.current.name} · ${environment.current.strength > 0.4 ? '流れに乗って' : 'ゆったり遊泳中'}`
     : '';
 }
 async function watchJourney() {

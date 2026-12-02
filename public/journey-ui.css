@@ -694,3 +694,13 @@ body[data-choosing='true'] #travel-view-controls {
   outline: 3px solid #ffdc96;
   background: #c4fff322;
 }
+
+.sea-time {
+  margin: 0.4rem 0 0;
+  font-size: 0.72rem;
+  color: #b9e2e6;
+  letter-spacing: 0.04em;
+}
+.journey-watching .sea-time {
+  display: none;
+}

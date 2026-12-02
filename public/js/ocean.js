@@ -292,6 +292,7 @@ export function createOcean(container, initialPet) {
     }),
   );
   scene.add(particles);
+  let seaClockOffsetMs = 0;
   const lighting = createAquariumLighting({
     scene,
     sun,
@@ -865,7 +866,7 @@ export function createOcean(container, initialPet) {
       travelOffset.y += flow.z;
     } else if (!traveling) scenery.rotation.y = 0;
     habitat.update(elapsed, traveling ? travelDistance : 0);
-    lighting.update(dt);
+    lighting.update(dt, Date.now() + seaClockOffsetMs);
     floorMaterial.color.lerp(floorTargetColor, 1 - Math.exp(-dt * 0.45));
     if (followPet && holder.visible && !browsing) {
       const shift = holder.position
@@ -1202,7 +1203,12 @@ export function createOcean(container, initialPet) {
     tank.show(!browsing && !!config);
     habitat.set(value.sea, !config && !browsing);
     if (config) tank.set(config);
-    lighting.set(config?.light ?? 'day', palette[0], config?.point?.[0] ?? 0);
+    lighting.set(
+      config?.light ?? 'auto',
+      palette[0],
+      config?.point?.[0] ?? value.point?.[0] ?? 0,
+      Date.now() + seaClockOffsetMs,
+    );
     floorTargetColor.setHex(
       config ? { pearl: 0xa0c2bd, gold: 0xb5a87c, dark: 0x405c66 }[config.sand] : palette[1],
     );
@@ -1293,6 +1299,10 @@ export function createOcean(container, initialPet) {
     },
     isTraveling: () => traveling,
     setEnvironment,
+    setSeaTime(now, longitude) {
+      seaClockOffsetMs = now - Date.now();
+      lighting.setLongitude(longitude);
+    },
     highlightDecoration(id) {
       tank.highlight(id);
     },

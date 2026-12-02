@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { seaLightAt } from './sea-light.js';
+import { seaLightBlendAt } from './sea-light.js';
 
 // 水中で魚の色が判別できる補助光を残す、演出用の照明設定。
 const moods = {
@@ -16,6 +16,20 @@ const moods = {
     rays: 1,
     caustics: 1,
     exposure: 1.15,
+  },
+  dawn: {
+    sun: 0xffd5b3,
+    sunPower: 2,
+    ambient: 1.6,
+    fill: 0xcce4f3,
+    fillPower: 1,
+    rim: 0x8ecfdf,
+    rimPower: 1.5,
+    haze: 0x537e92,
+    hazeMix: 0.3,
+    rays: 0.55,
+    caustics: 0.5,
+    exposure: 1.12,
   },
   sunset: {
     sun: 0xffac72,
@@ -63,7 +77,8 @@ export function createAquariumLighting({
   let automatic = false,
     longitude = 0,
     seaColor = 0x167e98,
-    currentMood = null;
+    currentMood = null,
+    lastAutomaticUpdate = -Infinity;
   const background = new THREE.Color(),
     sunColor = new THREE.Color(),
     fillColor = new THREE.Color(),
@@ -76,6 +91,29 @@ export function createAquariumLighting({
     fillColor.setHex(target.fill);
     rimColor.setHex(target.rim);
   }
+  function applyAutomatic(now) {
+    const { from, to, amount } = seaLightBlendAt(now, longitude);
+    const a = moods[from],
+      b = moods[to];
+    target = {};
+    for (const key of [
+      'sunPower',
+      'ambient',
+      'fillPower',
+      'rimPower',
+      'hazeMix',
+      'rays',
+      'caustics',
+      'exposure',
+    ])
+      target[key] = THREE.MathUtils.lerp(a[key], b[key], amount);
+    sunColor.setHex(a.sun).lerp(new THREE.Color(b.sun), amount);
+    fillColor.setHex(a.fill).lerp(new THREE.Color(b.fill), amount);
+    rimColor.setHex(a.rim).lerp(new THREE.Color(b.rim), amount);
+    const haze = new THREE.Color(a.haze).lerp(new THREE.Color(b.haze), amount);
+    background.setHex(seaColor).lerp(haze, target.hazeMix);
+    lastAutomaticUpdate = now;
+  }
   return {
     set(name, color, seaLongitude = 0, now = Date.now()) {
       if (color !== seaColor) waterBlendSpeed = 0.45;
@@ -83,13 +121,17 @@ export function createAquariumLighting({
       automatic = name === 'auto';
       longitude = seaLongitude;
       seaColor = color;
-      applyMood(automatic ? seaLightAt(now, longitude) : name);
+      if (automatic) applyAutomatic(now);
+      else applyMood(name);
+    },
+    setLongitude(value) {
+      if (longitude === value) return;
+      longitude = value;
+      lastAutomaticUpdate = -Infinity;
     },
     update(dt, now = Date.now()) {
-      if (automatic) {
-        const mood = seaLightAt(now, longitude);
-        if (mood !== currentMood) applyMood(mood);
-      }
+      // 色の計算は毎秒で十分。実際の描画はフレームごとに補間する。
+      if (automatic && Math.abs(now - lastAutomaticUpdate) >= 1000) applyAutomatic(now);
       if (!target) return;
       const amount = 1 - Math.exp(-dt * 4);
       const approach = (object, key, value) => {

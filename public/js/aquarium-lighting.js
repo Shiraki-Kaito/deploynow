@@ -4,7 +4,10 @@ import { seaLightBlendAt } from './sea-light.js';
 // 水中で魚の色が判別できる補助光を残す、演出用の照明設定。
 const moods = {
   day: {
-    sun: 0xffe1b5,
+    sun: 0xffead0,
+    lightX: -3,
+    lightY: 12,
+    lightZ: 4,
     sunPower: 3.5,
     ambient: 2.3,
     fill: 0xe6f1f4,
@@ -18,7 +21,10 @@ const moods = {
     exposure: 1.15,
   },
   dawn: {
-    sun: 0xffd5b3,
+    sun: 0xffd9c1,
+    lightX: -8,
+    lightY: 8,
+    lightZ: 4,
     sunPower: 2,
     ambient: 1.6,
     fill: 0xcce4f3,
@@ -32,10 +38,13 @@ const moods = {
     exposure: 1.12,
   },
   sunset: {
-    sun: 0xffac72,
+    sun: 0xffc49c,
+    lightX: 8,
+    lightY: 8,
+    lightZ: 3,
     sunPower: 2.6,
     ambient: 1.55,
-    fill: 0xffd5b8,
+    fill: 0xc4dde6,
     fillPower: 0.85,
     rim: 0x6fc6c1,
     rimPower: 1.25,
@@ -46,17 +55,20 @@ const moods = {
     exposure: 1.12,
   },
   moon: {
-    sun: 0x92c9ff,
+    sun: 0xb8d7ed,
+    lightX: -4,
+    lightY: 11,
+    lightZ: -2,
     sunPower: 0.6,
-    ambient: 1.1,
-    fill: 0xb4d8f4,
-    fillPower: 1.4,
-    rim: 0x80baff,
+    ambient: 1.3,
+    fill: 0xc0d8e4,
+    fillPower: 1.55,
+    rim: 0xa1c6df,
     rimPower: 1.3,
     haze: 0x071b35,
-    hazeMix: 0.78,
-    rays: 0.22,
-    caustics: 0.25,
+    hazeMix: 0.72,
+    rays: 0.12,
+    caustics: 0.13,
     exposure: 1.12,
   },
 };
@@ -73,6 +85,8 @@ export function createAquariumLighting({
   renderer,
 }) {
   let target = null;
+  let depth = 8,
+    targetDepth = 8;
   let waterBlendSpeed = 4;
   let automatic = false,
     longitude = 0,
@@ -97,6 +111,9 @@ export function createAquariumLighting({
       b = moods[to];
     target = {};
     for (const key of [
+      'lightX',
+      'lightY',
+      'lightZ',
       'sunPower',
       'ambient',
       'fillPower',
@@ -124,6 +141,11 @@ export function createAquariumLighting({
       if (automatic) applyAutomatic(now);
       else applyMood(name);
     },
+    setDepth(meters) {
+      if (!Number.isFinite(meters) || meters < 0)
+        throw new TypeError('深度は0以上の有限値にしてください。');
+      targetDepth = meters;
+    },
     setLongitude(value) {
       if (longitude === value) return;
       longitude = value;
@@ -143,12 +165,19 @@ export function createAquariumLighting({
       sun.color.lerp(sunColor, amount);
       fill.color.lerp(fillColor, amount);
       rim.color.lerp(rimColor, amount);
-      approach(sun, 'intensity', target.sunPower);
+      depth += (targetDepth - depth) * (1 - Math.exp(-dt * 0.3));
+      // 深い海では直射光だけを減衰させ、観察用の柔らかな環境光を残す。
+      const transmission = Math.exp(-Math.max(0, depth - 8) * 0.013);
+      approach(sun, 'intensity', target.sunPower * transmission);
+      approach(sun.position, 'x', target.lightX);
+      approach(sun.position, 'y', target.lightY);
+      approach(sun.position, 'z', target.lightZ);
+      if (sun.shadow) approach(sun.shadow, 'intensity', 0.32 + 0.28 * target.rays * transmission);
       approach(ambient, 'intensity', target.ambient);
       approach(fill, 'intensity', target.fillPower);
       approach(rim, 'intensity', target.rimPower);
-      approach(rays, 'value', target.rays);
-      approach(caustics, 'value', target.caustics);
+      approach(rays, 'value', target.rays * transmission);
+      approach(caustics, 'value', target.caustics * transmission);
       approach(renderer, 'toneMappingExposure', target.exposure);
     },
   };

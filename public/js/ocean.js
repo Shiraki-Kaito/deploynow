@@ -1,3 +1,5 @@
+import { createSurfaceShips } from './surface-ships.js';
+import { seaGeography, seabedOffset } from './sea-geography.js';
 import { seaProfile } from './sea-profiles.js';
 import { neighborPose } from './neighbor-motion.js';
 import { naturalSurface, erodedRockGeometry, surfaceNoise } from './natural-surfaces.js';
@@ -31,6 +33,7 @@ const FOREGROUND_PARTICLE_SPEED_RATIO = 1.35;
 export function createOcean(container, initialPet) {
   let pet = initialPet;
   let traveling = false;
+  let viewingSurface = false;
   let travelDistance = 0;
   const travelOffset = new THREE.Vector2();
   const travelForward = new THREE.Vector3();
@@ -71,11 +74,13 @@ export function createOcean(container, initialPet) {
     controls.enableDamping = damping;
   }
   function resetView() {
+    viewingSurface = false;
     clearViewInertia();
     controls.minDistance = 2.6;
     scene.fog.density = WATER_FOG_DENSITY;
     controls.maxDistance = Math.max(8, homeViewDistance + 2);
     controls.minPolarAngle = Math.PI * 0.34;
+    controls.maxPolarAngle = Math.PI * 0.55;
     tankView = 'front';
     for (const button of document.querySelectorAll('[data-tank-view]'))
       button.setAttribute('aria-pressed', String(button.dataset.tankView === 'front'));
@@ -192,6 +197,8 @@ export function createOcean(container, initialPet) {
   const tank = createTank(scene);
   const habitat = createSeaHabitat(scenery);
   scene.add(scenery);
+  const surfaceShips = createSurfaceShips(scene);
+  let targetSeabedOffset = 0;
   const neighborLabels = document.createElement('div');
   neighborLabels.className = 'ocean-names';
   neighborLabels.setAttribute('aria-label', '同じ海を泳ぐ仲間');
@@ -867,6 +874,10 @@ export function createOcean(container, initialPet) {
     } else if (!traveling) scenery.rotation.y = 0;
     habitat.update(elapsed, traveling ? travelDistance : 0);
     lighting.update(dt, Date.now() + seaClockOffsetMs);
+    const depthBlend = 1 - Math.exp(-dt * 0.3);
+    scenery.position.y += (targetSeabedOffset - scenery.position.y) * depthBlend;
+    seabed.position.y = scenery.position.y;
+    surfaceShips.update(elapsed);
     floorMaterial.color.lerp(floorTargetColor, 1 - Math.exp(-dt * 0.45));
     if (followPet && holder.visible && !browsing) {
       const shift = holder.position
@@ -948,9 +959,12 @@ export function createOcean(container, initialPet) {
     renderer.render(scene, camera);
   });
   function focusPet() {
+    if (viewingSurface) controls.maxDistance = 8;
+    viewingSurface = false;
     if (!actor || !navigation) return;
     tankView = 'front';
     controls.minPolarAngle = Math.PI * 0.34;
+    controls.maxPolarAngle = Math.PI * 0.55;
     scene.fog.density = WATER_FOG_DENSITY;
     for (const button of document.querySelectorAll('[data-tank-view]'))
       button.setAttribute('aria-pressed', 'false');
@@ -1200,6 +1214,12 @@ export function createOcean(container, initialPet) {
       ? palettes[value.sea.biome] || palettes.blue
       : [profile.water, profile.sand];
     const config = value.home;
+    const geography = seaGeography(value.sea);
+    targetSeabedOffset = config ? 0 : seabedOffset(geography.depthMeters);
+    // 水槽の飾りは固定床に接地するため、帰宅画面では床も即座に元の高さへ戻す。
+    if (config) scenery.position.y = seabed.position.y = 0;
+    lighting.setDepth(config ? 8 : geography.depthMeters);
+    surfaceShips.set(value.sea, !config && !browsing);
     tank.show(!browsing && !!config);
     habitat.set(value.sea, !config && !browsing);
     if (config) tank.set(config);
@@ -1288,6 +1308,7 @@ export function createOcean(container, initialPet) {
     setTraveling(value) {
       if (traveling === value) return;
       traveling = value;
+      if (!value && viewingSurface) resetView();
       clearFood();
       tapUntil = 0;
       reaction.transition('swimming');
@@ -1298,6 +1319,34 @@ export function createOcean(container, initialPet) {
       if (value && preferredFollow) focusPet();
     },
     isTraveling: () => traveling,
+    lookAtSurface() {
+      if (!traveling) return;
+      viewingSurface = true;
+      clearViewInertia();
+      followPet = false;
+      document.body.classList.remove('following-pet');
+      $('follow-pet').setAttribute('aria-pressed', 'false');
+      $('follow-pet').textContent = 'うちの子に寄る';
+      controls.maxPolarAngle = Math.PI * 0.85;
+      controls.maxDistance = 40;
+      scene.fog.density = WATER_FOG_DENSITY * 0.5;
+      controls.target.copy(surfaceShips.focusPoint());
+      const distance = Math.max(
+        9,
+        4.1 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.min(1, camera.aspect)),
+      );
+      const direction = new THREE.Vector3(
+        holder.position.x - controls.target.x,
+        0,
+        holder.position.z + 4 - controls.target.z,
+      ).normalize();
+      const horizontalDistance = Math.sqrt(
+        Math.max(1, distance * distance - controls.target.y * controls.target.y),
+      );
+      camera.position.copy(controls.target).addScaledVector(direction, horizontalDistance);
+      camera.position.y = 0.3;
+      controls.update();
+    },
     setEnvironment,
     setSeaTime(now, longitude) {
       seaClockOffsetMs = now - Date.now();

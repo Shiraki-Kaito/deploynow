@@ -1,3 +1,4 @@
+import { createSeaGeology } from './sea-geology.js';
 import { seaProfile } from './sea-profiles.js';
 import { createSeaRelief } from './sea-relief.js';
 import { createSeafloorDetails } from './seafloor-details.js';
@@ -45,6 +46,7 @@ export function createSeaHabitat(scene) {
 function createHabitatTile(scene, hasWreck, index) {
   const details = createSeafloorDetails(scene, index * 317);
   const relief = createSeaRelief(scene, index);
+  const geology = createSeaGeology(scene, index);
   const ornaments = createTank(scene, { frame: false });
   const ice = new THREE.Group();
   const geometry = new THREE.IcosahedronGeometry(1, 1);
@@ -84,6 +86,7 @@ function createHabitatTile(scene, hasWreck, index) {
       key = `${sea.id}:${sea.biome}`;
       const profile = seaProfile(sea);
       relief.set(sea);
+      geology.set(sea);
       ice.scale.y = sea.id === 'southern' ? 1.45 : 1;
       ice.position.y = sea.id === 'southern' ? -1.6 : 0;
       const seed = [...sea.id].reduce((n, c) => n + c.charCodeAt(0), 0);
@@ -123,6 +126,7 @@ function createHabitatTile(scene, hasWreck, index) {
       ornaments.update(seconds);
       details.update(seconds);
       relief.update(seconds);
+      geology.update(seconds);
     },
   };
 }

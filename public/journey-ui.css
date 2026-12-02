@@ -544,6 +544,7 @@ body[data-choosing='true'] #travel-view-controls {
   }
   body.journey-watching #travel-view-controls > small,
   body.journey-watching #travel-view-controls > p,
+  body.journey-watching #look-surface,
   body.journey-watching #back-to-tank {
     display: none;
   }
@@ -565,6 +566,7 @@ body[data-choosing='true'] #travel-view-controls {
     display: block;
   }
   body.journey-watching #travel-view-controls.details-open > p,
+  body.journey-watching #travel-view-controls.details-open #look-surface:not([hidden]),
   body.journey-watching #travel-view-controls.details-open #back-to-tank {
     display: block;
     grid-column: 1 / -1;

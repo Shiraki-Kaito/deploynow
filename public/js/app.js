@@ -1,3 +1,4 @@
+import { seaGeography } from './sea-geography.js';
 import { seaTimeLabel } from './sea-light.js';
 import { createTravelJournal } from './travel-journal.js';
 import { petNameError } from './pet-name.js';
@@ -53,8 +54,9 @@ function syncOcean(force = false) {
   $('watch-journey').hidden = state.pet.phase === 'home';
   $('watch-from-map').hidden = state.pet.phase === 'home';
   $('travel-location').textContent = environment.sea.name;
+  $('look-surface').hidden = !seaGeography(environment.sea).ships;
   $('travel-current').textContent = travel
-    ? `${seaTimeLabel(now, longitude)} / ${environment.current.name} · ${environment.current.strength > 0.4 ? '流れに乗って' : 'ゆったり遊泳中'}`
+    ? `${seaTimeLabel(now, longitude)} / ${seaGeography(environment.sea).label} · 水深約${seaGeography(environment.sea).depthMeters}m（演出） / ${environment.current.name} · ${environment.current.strength > 0.4 ? '流れに乗って' : 'ゆったり遊泳中'}`
     : '';
 }
 async function watchJourney() {
@@ -75,6 +77,11 @@ $('back-to-tank').onclick = () => {
 $('travel-details-toggle').onclick = () => {
   const open = $('travel-view-controls').classList.toggle('details-open');
   $('travel-details-toggle').setAttribute('aria-expanded', String(open));
+};
+$('look-surface').onclick = () => {
+  ocean.lookAtSurface();
+  $('travel-view-controls').classList.remove('details-open');
+  $('travel-details-toggle').setAttribute('aria-expanded', 'false');
 };
 $('travel-map').onclick = () => showScreen('world');
 let selectedSeaId = 'hawaii';

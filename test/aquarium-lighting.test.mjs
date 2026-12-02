@@ -55,4 +55,13 @@ test('月明かりへ滑らかに変わり、昼へ戻すと明るさと水の�
   lighting.set('day', 0x167e98);
   for (let i = 0; i < 300; i++) lighting.update(1 / 60, 0);
   assert.ok(Math.abs(sun.intensity - 3.5) < 0.001, '固定照明に戻すと時刻に影響されない');
+  lighting.setDepth(65);
+  for (let i = 0; i < 1800; i++) lighting.update(1 / 60, 0);
+  assert.ok(sun.intensity < 2, '深度で直射光が弱くなる');
+  assert.ok(fill.intensity >= 0.8 && ambient.intensity >= 1, '深い海でも観察用の光を残す');
+  assert.ok(rays.value < 0.6 && caustics.value < 0.6);
+  lighting.setDepth(8);
+  for (let i = 0; i < 1800; i++) lighting.update(1 / 60, 0);
+  assert.ok(Math.abs(sun.intensity - 3.5) < 0.01, '浅い水槽へ戻ると明るさが復元する');
+  assert.throws(() => lighting.setDepth(NaN), TypeError);
 });

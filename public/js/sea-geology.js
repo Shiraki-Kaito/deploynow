@@ -31,19 +31,41 @@ function craterGeometry() {
   return geometry;
 }
 
+function coastalWallGeometry() {
+  const geometry = new THREE.PlaneGeometry(24, 9, 64, 32);
+  const p = geometry.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const z = p.getX(i),
+      height = p.getY(i) + 4.5;
+    const strata = 0.22 * Math.sin(height * 3.6) + 0.12 * Math.sin(height * 9.2);
+    const folds =
+      0.65 * Math.sin((z * Math.PI) / 6) + 0.28 * Math.cos((z * Math.PI) / 3 + height * 0.7);
+    const crest = 1 + 0.1 * Math.sin((z * Math.PI) / 6) + 0.04 * Math.cos((z * Math.PI) / 3);
+    p.setXYZ(i, 11 + strata + folds, -1.7 + height * crest, z - 12);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 /** タイル端をつなぐ岸壁・火口・熱水の濁り。中央の魚の進路には配置しない。 */
 export function createSeaGeology(parent, tileIndex) {
   const root = new THREE.Group();
   root.name = 'sea-geology';
   parent.add(root);
   const material = naturalSurface(new THREE.MeshStandardMaterial({ roughness: 0.96 }), 'rock');
+  const wall = new THREE.Mesh(coastalWallGeometry(), material);
+  wall.name = 'stratified-coastal-wall';
+  wall.castShadow = true;
+  wall.receiveShadow = true;
+  root.add(wall);
   const cliffs = new THREE.InstancedMesh(erodedRockGeometry(8), material, 12);
   cliffs.name = 'coastal-cliffs';
   cliffs.castShadow = true;
   cliffs.receiveShadow = true;
   const volcano = new THREE.Mesh(craterGeometry(), material);
   volcano.name = 'submarine-crater';
-  volcano.position.set(-9, -1.65, -12);
+  volcano.position.set(8.6, -1.65, -10);
+  volcano.scale.set(0.85, 1.55, 0.85);
   volcano.castShadow = true;
   volcano.receiveShadow = true;
   const vents = new THREE.InstancedMesh(
@@ -67,6 +89,13 @@ export function createSeaGeology(parent, tileIndex) {
       depthWrite: false,
     }),
   );
+  plume.material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      '#include <color_fragment>\nfloat radius=length(gl_PointCoord-.5)*2.; diffuseColor.a*=1.-smoothstep(.15,1.,radius);',
+    );
+  };
+  plume.material.customProgramCacheKey = () => 'soft-vent-plume';
   plume.name = 'vent-plume';
   plume.frustumCulled = false;
   root.add(cliffs, volcano, vents, plume);
@@ -79,6 +108,7 @@ export function createSeaGeology(parent, tileIndex) {
       const volcanic = geo.landform === 'volcano';
       volcano.visible = vents.visible = plume.visible = volcanic && tileIndex === 0;
       cliffs.visible = geo.landform !== 'open';
+      wall.visible = geo.landform === 'cliff';
       const height = geo.landform === 'cliff' ? 5 : volcanic ? 2.2 : 1.7;
       for (let i = 0; i < 12; i++) {
         // 片側を連続する岩壁、反対側を低い岩棚として、閉じたトンネルを避ける。
@@ -90,7 +120,7 @@ export function createSeaGeology(parent, tileIndex) {
         );
         transform.scale.set(
           2.5,
-          height * (i % 2 ? 0.5 : 1) * (1 + 0.14 * Math.sin(i + tileIndex)),
+          height * (i % 2 ? 1 : 0.5) * (1 + 0.14 * Math.sin(i + tileIndex)),
           3.3,
         );
         transform.rotation.set(0, i * 0.9, 0.06 * Math.sin(i));
@@ -99,9 +129,9 @@ export function createSeaGeology(parent, tileIndex) {
       }
       for (let i = 0; i < 5; i++) {
         transform.position.set(
-          -8.5 + Math.sin(i * 2) * 0.6,
-          0.9 + (i % 2) * 0.3,
-          -12 + Math.cos(i * 2) * 0.6,
+          8.1 + Math.sin(i * 2) * 0.6,
+          2.2 + (i % 2) * 0.3,
+          -10 + Math.cos(i * 2) * 0.6,
         );
         transform.rotation.set(0.1 * Math.sin(i), i, 0.12 * Math.cos(i));
         transform.scale.setScalar(0.7 + i * 0.12);
@@ -117,9 +147,9 @@ export function createSeaGeology(parent, tileIndex) {
       if (!plume.visible) return;
       for (let i = 0; i < 72; i++) {
         const rise = (seconds * 0.28 + i * 0.083) % 5;
-        positions[i * 3] = -8.7 + Math.sin(i * 2.4 + rise) * (0.15 + rise * 0.16);
-        positions[i * 3 + 1] = 1.8 + rise;
-        positions[i * 3 + 2] = -12 + Math.cos(i * 1.7 + rise * 0.5) * (0.2 + rise * 0.12);
+        positions[i * 3] = 8.2 + Math.sin(i * 2.4 + rise) * (0.15 + rise * 0.16);
+        positions[i * 3 + 1] = 3.1 + rise;
+        positions[i * 3 + 2] = -10 + Math.cos(i * 1.7 + rise * 0.5) * (0.2 + rise * 0.12);
       }
       plumeGeometry.attributes.position.needsUpdate = true;
     },

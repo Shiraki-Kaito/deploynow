@@ -62,6 +62,13 @@ export function createSurfaceShips(scene, seed = Math.random() * 1000) {
     Math.PI / 2,
   );
   hullGeometry.scale(1.15, 0.65, 3.4);
+  // 船首を細く、船尾を少し広くし、楕円の塊ではなく進行方向が分かる船底にする。
+  const hullPoints = hullGeometry.attributes.position;
+  for (let i = 0; i < hullPoints.count; i++) {
+    const bow = Math.max(0, hullPoints.getZ(i) / 3.4);
+    hullPoints.setX(i, hullPoints.getX(i) * (1 - 0.38 * bow * bow));
+  }
+  hullGeometry.computeVertexNormals();
   const hull = new THREE.Mesh(hullGeometry, material);
   hull.name = 'passing-hull';
   hull.castShadow = true;
@@ -69,6 +76,11 @@ export function createSurfaceShips(scene, seed = Math.random() * 1000) {
   const deckGeometry = new THREE.CircleGeometry(1, 64);
   deckGeometry.rotateX(-Math.PI / 2);
   deckGeometry.scale(1.15, 1, 3.4);
+  const deckPoints = deckGeometry.attributes.position;
+  for (let i = 0; i < deckPoints.count; i++) {
+    const bow = Math.max(0, deckPoints.getZ(i) / 3.4);
+    deckPoints.setX(i, deckPoints.getX(i) * (1 - 0.38 * bow * bow));
+  }
   const deck = new THREE.Mesh(deckGeometry, material);
   deck.castShadow = true;
   boat.add(deck);
@@ -107,7 +119,7 @@ export function createSurfaceShips(scene, seed = Math.random() * 1000) {
       'varying vec2 wakeUV;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nwakeUV=uv; transformed.x*=1.+(1.-uv.y)*3.;',
+        '#include <begin_vertex>\nwakeUV=uv; transformed.x*=1.+uv.y*3.;',
       );
     shader.fragmentShader =
       'uniform float waveTime; varying vec2 wakeUV;\n' +

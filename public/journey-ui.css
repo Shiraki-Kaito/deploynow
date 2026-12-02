@@ -706,3 +706,20 @@ body[data-choosing='true'] #travel-view-controls {
 .journey-watching .sea-time {
   display: none;
 }
+
+/* 横長画面でも旅の詳細を畳み、岸壁や火口の見える範囲を確保する。 */
+@media (min-width: 651px) {
+  #travel-view-controls:not(.details-open) > small,
+  #travel-view-controls:not(.details-open) > p,
+  #travel-view-controls:not(.details-open) #look-surface,
+  #travel-view-controls:not(.details-open) #back-to-tank {
+    display: none;
+  }
+  #travel-view-controls #travel-details-toggle {
+    display: inline-flex;
+    margin: 0.5rem 0;
+  }
+  #travel-view-controls:not(.details-open) {
+    padding: 18px;
+  }
+}

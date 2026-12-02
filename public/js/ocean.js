@@ -988,7 +988,7 @@ export function createOcean(container, initialPet) {
     $('follow-pet').textContent = '追いかけ中';
     $('tank-focus-pet').setAttribute('aria-pressed', 'true');
     $('tank-focus-home').setAttribute('aria-pressed', 'false');
-    const fraction = (visibleViewWidth / innerWidth) * 0.9;
+    const fraction = (visibleViewWidth / innerWidth) * (traveling ? 0.98 : 0.9);
     const heightFraction = (visibleViewHeight / innerHeight) * 0.78;
     const distance = followingDistance(
       navigation.body,
@@ -1000,7 +1000,13 @@ export function createOcean(container, initialPet) {
     controls.minDistance = Math.min(2.6, distance);
     controls.maxDistance = Math.max(controls.maxDistance, distance + 2);
     controls.target.copy(holder.position);
-    camera.position.copy(holder.position).add(new THREE.Vector3(0, 0.35, distance));
+    camera.position
+      .copy(holder.position)
+      .add(
+        traveling
+          ? new THREE.Vector3(distance * 0.28, distance * 0.14, distance * 0.96)
+          : new THREE.Vector3(0, 0.35, distance),
+      );
     controls.update();
   }
   function setTankView(view) {

@@ -62,3 +62,27 @@ test('縦に長い生きものもスマートフォンの編集パネルより�
       assert.ok(p.y > 1 - (2 * availableHeight) / 844 && p.y < 1);
     }
 });
+
+test('旅の斜め上の追従視点で全身が縦横画面の内側に収まる', () => {
+  for (const aspect of [390 / 844, 1, 1280 / 720])
+    for (const body of [
+      { radius: 1.2, halfHeight: 0.4 },
+      { radius: 1.7, halfHeight: 0.3 },
+      { radius: 0.7, halfHeight: 1.1 },
+    ]) {
+      const camera = new THREE.PerspectiveCamera(43, aspect, 0.05, 65);
+      const distance = followingDistance(body, 43, aspect, 0.98, 0.78);
+      camera.position.set(distance * 0.28, distance * 0.14, distance * 0.96);
+      camera.lookAt(0, 0, 0);
+      camera.updateMatrixWorld(true);
+      for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 32)
+        for (const y of [-body.halfHeight, body.halfHeight]) {
+          const point = new THREE.Vector3(
+            Math.sin(angle) * body.radius,
+            y,
+            Math.cos(angle) * body.radius,
+          ).project(camera);
+          assert.ok(Math.abs(point.x) < 0.96 && Math.abs(point.y) < 0.9);
+        }
+    }
+});

@@ -1,4 +1,11 @@
-import { randomBytes, createHash, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
+import {
+  tokenHash,
+  resolveOwner,
+  issueRecovery,
+  restoreOwner,
+  SESSION_SECONDS,
+} from './recovery.js';
 import { transact, storageKind } from './store.js';
 import {
   createPet,
@@ -13,7 +20,6 @@ import {
 } from './domain.js';
 const COOKIE = 'ocean_owner';
 const MAX_OWNERS = 500;
-const hash = (value) => createHash('sha256').update(value).digest('hex');
 const json = (value, status = 200) =>
   new Response(JSON.stringify(value), {
     status,
@@ -42,7 +48,11 @@ export async function handle(context) {
     const { request, cookies, params } = context;
     const action = params.action;
     const now = Date.now();
-    if (!['session', 'me', 'pet', 'destination', 'home', 'return'].includes(action))
+    if (
+      !['session', 'me', 'pet', 'destination', 'home', 'return', 'recovery', 'restore'].includes(
+        action,
+      )
+    )
       return json({ error: '見つかりません。' }, 404);
     const method = request.method;
     const allowed = {
@@ -52,16 +62,25 @@ export async function handle(context) {
       destination: 'POST',
       home: 'PATCH',
       return: 'POST',
+      recovery: 'POST',
+      restore: 'POST',
     };
     if (allowed[action] !== method) return json({ error: '対応していない操作です。' }, 405);
     const input = method === 'GET' ? null : await body(request);
     let token = cookies.get(COOKIE)?.value;
     if (token && !/^[a-f0-9]{64}$/.test(token)) token = undefined;
-    if (!token && action !== 'session') throw new InputError('ページを開き直してください。', 401);
-    const fresh = !token;
+    if (!token && !['session', 'restore'].includes(action))
+      throw new InputError('ページを開き直してください。', 401);
+    let fresh = !token;
     if (fresh) token = randomBytes(32).toString('hex');
-    const ownerKey = hash(token);
     const result = await transact((state) => {
+      let ownerKey = resolveOwner(state, token, now);
+      if (action === 'restore') {
+        const restored = restoreOwner(state, input.code, now);
+        ownerKey = restored.ownerKey;
+        token = restored.token;
+        fresh = true;
+      }
       let pet = state.owners[ownerKey];
       if (!pet) {
         if (action !== 'session')
@@ -69,10 +88,20 @@ export async function handle(context) {
         if (Object.keys(state.owners).length >= MAX_OWNERS)
           throw new InputError('ただいま新しい旅の受付を休止しています。', 503);
         pet = createPet(randomUUID(), now);
+        // 失効した追加端末キーを新しい所有者として再利用しない。
+        token = randomBytes(32).toString('hex');
+        ownerKey = tokenHash(token);
+        fresh = true;
         state.owners[ownerKey] = pet;
       }
       for (const traveler of Object.values(state.owners)) advancePet(traveler, now);
-      if (['pet', 'destination', 'home', 'return'].includes(action)) {
+      let recoveryCode;
+      if (['pet', 'destination', 'home', 'return', 'recovery'].includes(action)) {
+        if (input.expectedPetId !== pet.id)
+          throw new InputError(
+            'この端末のうちの子が変わりました。ページを開き直してください。',
+            409,
+          );
         if (input.revision !== pet.revision)
           throw new InputError(
             '別の画面で設定が変わりました。画面を開き直してから編集してください。',
@@ -82,12 +111,19 @@ export async function handle(context) {
           Object.assign(pet, validateAppearance(input));
           pet.onboardingComplete = true;
           pet.revision++;
-        } else if (action === 'home') setHome(pet, input, now);
+        } else if (action === 'recovery') recoveryCode = issueRecovery(pet, now);
+        else if (action === 'home') setHome(pet, input, now);
         else if (action === 'return') returnHome(pet, now);
         else setDestination(pet, input, now);
       }
       const neighbors = encounterPets(pet, Object.values(state.owners), now);
-      return { pet: ownPet(pet, now), neighbors, serverTime: now, storage: storageKind() };
+      return {
+        pet: ownPet(pet, now),
+        neighbors,
+        serverTime: now,
+        storage: storageKind(),
+        ...(recoveryCode ? { recoveryCode } : {}),
+      };
     });
     if (fresh)
       cookies.set(COOKIE, token, {
@@ -95,7 +131,7 @@ export async function handle(context) {
         sameSite: 'strict',
         secure: new URL(request.url).protocol === 'https:',
         path: '/',
-        maxAge: 31536000,
+        maxAge: SESSION_SECONDS,
       });
     return json(result);
   } catch (error) {

@@ -263,6 +263,7 @@ export function publicPet(pet, now) {
 export function ownPet(pet, now) {
   return {
     ...publicPet(pet, now),
+    recoveryIssuedAt: pet.recovery?.issuedAt || null,
     revision: pet.revision,
     createdAt: pet.createdAt,
     home: pet.home || {

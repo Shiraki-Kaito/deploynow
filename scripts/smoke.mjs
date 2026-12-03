@@ -5,7 +5,10 @@ if (!['127.0.0.1', 'localhost'].includes(new URL(origin).hostname))
   throw new Error('この確認は独立したローカルのテスト用サーバーで実行してください。');
 function session() {
   let cookie = '';
+  let petId;
   return async (action, method = 'GET', data) => {
+    if (data && ['pet', 'home', 'destination', 'return', 'recovery'].includes(action))
+      data = { expectedPetId: petId, ...data };
     const response = await fetch(origin + '/api/' + action, {
       method,
       headers: { Origin: origin, 'Content-Type': 'application/json', Cookie: cookie },
@@ -13,7 +16,9 @@ function session() {
     });
     const setCookie = response.headers.get('set-cookie');
     if (setCookie) cookie = setCookie.split(';')[0];
-    return { status: response.status, data: await response.json() };
+    const result = await response.json();
+    if (result.pet) petId = result.pet.id;
+    return { status: response.status, data: result };
   };
 }
 const a = session(),

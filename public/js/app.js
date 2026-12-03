@@ -1,4 +1,5 @@
 import { seaGeography } from './sea-geography.js';
+import { createRecoveryUI } from './recovery-ui.js';
 import { seaTimeLabel } from './sea-light.js';
 import { createTravelJournal } from './travel-journal.js';
 import { petNameError } from './pet-name.js';
@@ -98,6 +99,8 @@ const homeUI = createHomeUI({
   },
 });
 async function request(action, method = 'GET', data) {
+  if (data && ['pet', 'home', 'destination', 'return'].includes(action))
+    data = { ...data, expectedPetId: state?.pet.id };
   const response = await fetch('/api/' + action, {
     method,
     headers: method === 'GET' ? {} : { 'Content-Type': 'application/json' },
@@ -143,6 +146,10 @@ function updateHistory() {
     : 'いまは、静かな海';
 }
 async function accept(result) {
+  if (state && state.pet.id !== result.pet.id) {
+    location.reload();
+    return;
+  }
   state = result;
   state.receivedAt = Date.now();
   if (!ocean) ocean = createOcean($('ocean'), state.pet);
@@ -221,6 +228,11 @@ function draft() {
     patternColor: $('pattern-color').value,
     patternStrength: Number($('pattern-strength').value),
   };
+}
+function appearanceKey() {
+  // 所有権やコード発行による版の更新は、見た目の未保存変更ではない。
+  const { revision, ...appearance } = draft();
+  return JSON.stringify(appearance);
 }
 function describeSpecies() {
   const item = SPECIES.find((item) => item.id === $('species').value);
@@ -312,7 +324,7 @@ function openEditor(value = state?.pet) {
   showScreen('pet');
   editing = true;
   fillForm(state.pet);
-  savedAppearance = JSON.stringify(draft());
+  savedAppearance = appearanceKey();
   fillForm(value);
   validateName();
   $('save').textContent = state.pet.onboardingComplete ? '保存して閉じる' : 'この子にする';
@@ -326,7 +338,7 @@ $('profile').onclick = () => openEditor();
 $('pet-form').addEventListener('input', preview);
 function requestAppearanceClose() {
   if (savingAppearance) return;
-  if (JSON.stringify(draft()) !== savedAppearance) $('pet-close-dialog').showModal();
+  if (appearanceKey() !== savedAppearance) $('pet-close-dialog').showModal();
   else $('preferences').close();
 }
 $('close-preferences').onclick = requestAppearanceClose;
@@ -539,6 +551,7 @@ const refreshState = createStateRefresher({
     !savingAppearance &&
     !choosing &&
     !$('tank-dialog').open &&
+    !$('recovery-dialog').open &&
     !document.hidden,
   getState: () => state,
   read: () => request('me'),
@@ -553,4 +566,13 @@ for (const id of ['tank-dialog', 'preferences']) $(id).addEventListener('close',
 for (const id of ['tank-dialog', 'preferences'])
   $(id).addEventListener('close', () => syncOcean(true));
 setInterval(updateJourney, 1000);
+createRecoveryUI({
+  request,
+  getState: () => state,
+  onIssued: (pet, previousRevision) => {
+    if (state?.pet.id === pet.id && state.pet.revision === previousRevision)
+      state.pet = { ...state.pet, revision: pet.revision, recoveryIssuedAt: pet.recoveryIssuedAt };
+  },
+});
+$('recovery-dialog').addEventListener('close', refreshState);
 connect();

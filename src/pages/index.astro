@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/app-ui.css" />
     <link rel="stylesheet" href="/journey-ui.css" />
+    <link rel="stylesheet" href="/recovery-ui.css" />
     <script is:inline type="importmap">
       {
         "imports": {
@@ -49,6 +50,7 @@
     <div id="loading" role="status">
       <div class="ripple"></div>
       <span>海につながっています</span><button id="retry" hidden>もう一度つなぐ</button>
+      <button id="loading-restore" type="button">引き継ぎコードで戻る</button>
     </div>
     <div class="greeting" id="greeting" role="status"></div>
     <aside class="sea-note">
@@ -120,6 +122,7 @@
         <div id="species-strip" aria-label="生きもの一覧"></div>
         <p id="picker-status" role="status"></p>
         <button id="choose-species" class="save">この子にする → 名前・色を決める</button>
+        <button id="picker-restore" type="button" class="text-button">前の端末のうちの子に戻る</button>
       </div>
     </section>
     <section id="world-panel" class="screen-panel" aria-label="球体の世界の海" hidden>
@@ -243,6 +246,7 @@
           </button>
         </div>
         <p class="note">変更は海の中ですぐにプレビューできます。</p>
+        <button id="open-recovery" type="button" class="text-button">引き継ぎ・復元</button>
         <label>名前<input id="name-input" aria-describedby="name-error" maxlength="20" required value="しおまる" /></label>
         <p id="name-error" class="error" aria-live="polite"></p>
         <label>生きもの<select id="species"></select></label>
@@ -284,9 +288,28 @@
         <button id="retry-appearance" type="button" class="text-button" hidden>姿の読み込みを再試行</button>
         <button id="save" class="save" type="submit">この子にする</button>
         <p class="note">
-          このブラウザに旅の鍵を保存します。Cookieを消すと、この子に戻れなくなります。
+          このブラウザに旅の鍵を保存します。端末変更やCookie削除に備え、「引き継ぎ・復元」でコードを保管できます。
         </p>
       </form>
+    </dialog>
+    <dialog id="recovery-dialog" aria-labelledby="recovery-title">
+      <div class="dialog-head"><div><small>BACK TO YOUR OCEAN</small><h2 id="recovery-title">引き継ぎ・復元</h2></div><button id="close-recovery" type="button" class="close" aria-label="引き継ぎを閉じる">×</button></div>
+      <p id="recovery-current"></p>
+      <section id="recovery-issue-section" hidden>
+        <h3>この子を別の端末でも</h3>
+        <p>コードを知っている人は、この子の名前や水槽を変更できます。他の人には渡さず、自分だけが見られる場所に保管してください。</p>
+        <label id="recovery-replace-row" class="recovery-check" hidden><input id="recovery-replace" type="checkbox" />以前のコードが使えなくなることを確認しました</label>
+        <button id="issue-recovery" type="button">この子のコードを発行</button>
+        <div id="recovery-output" hidden><label for="recovery-code">引き継ぎコード（表示は今回だけ）</label><textarea id="recovery-code" readonly rows="2" spellcheck="false" autocomplete="off"></textarea><button id="copy-recovery" type="button">コードをコピー</button></div>
+        <p class="note">再発行しても、接続済みの端末はそのまま使えます。名前や姿の未保存の変更はコードには含まれません。</p>
+      </section>
+      <form id="restore-form">
+        <h3>保管したコードで戻る</h3>
+        <label for="restore-code">引き継ぎコード</label><textarea id="restore-code" rows="2" required maxlength="100" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="4文字ずつの英数字を入力・貼り付け"></textarea>
+        <label class="recovery-check"><input id="restore-confirm" type="checkbox" required />この端末の表示をコードの子へ切り替えます。未保存の編集は破棄されます。</label>
+        <button id="restore-pet" class="save" type="submit">このコードの子に戻る</button>
+      </form>
+      <p id="recovery-message" role="status" aria-live="polite"></p>
     </dialog>
     <dialog id="pet-close-dialog" class="unsaved-dialog" aria-labelledby="pet-close-title">
       <h2 id="pet-close-title">うちの子の変更を保存しますか？</h2>

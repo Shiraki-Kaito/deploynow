@@ -11,9 +11,12 @@ const { handle } = await import('../src/server/api.js');
 const { DEFAULT_APPEARANCE } = await import('../src/server/domain.js');
 function client() {
   const values = new Map();
+  let petId;
   return {
     values,
     async call(action, method = 'GET', body, origin = 'http://localhost:8003') {
+      if (body && ['pet', 'home', 'destination', 'return', 'recovery'].includes(action))
+        body = { expectedPetId: petId, ...body };
       const request = new Request('http://localhost:8003/api/' + action, {
         method,
         headers: { origin, 'content-type': 'application/json' },
@@ -31,7 +34,9 @@ function client() {
           },
         },
       });
-      return { status: response.status, data: await response.json() };
+      const data = await response.json();
+      if (data.pet) petId = data.pet.id;
+      return { status: response.status, data };
     },
   };
 }
@@ -134,6 +139,93 @@ test('NGワードをAPIへ直接送っても拒否し、保存済みの名前を
   const after = (await owner.call('me')).data.pet;
   assert.equal(after.name, initial.name);
   assert.equal(after.revision, initial.revision);
+});
+
+test('コードで別端末へ復元し、成長・水槽・旅を保持して両端末から同じ子を編集できる', async () => {
+  const a = client(),
+    b = client(),
+    stranger = client();
+  const original = (await a.call('session', 'POST', {})).data.pet;
+  await a.call('pet', 'PATCH', { ...DEFAULT_APPEARANCE, name: '引き継ぐ子', revision: 0 });
+  await a.call('home', 'PATCH', {
+    revision: 1,
+    sand: 'dark',
+    decor: 'coral',
+    light: 'moon',
+    place: 'hawaii',
+  });
+  const issued = await a.call('recovery', 'POST', { revision: 2 });
+  assert.equal(issued.status, 200);
+  const { recoveryCode, pet } = issued.data;
+  assert.match(recoveryCode, /^([A-F0-9]{4}-){7}[A-F0-9]{4}$/);
+  const saved = await readFile(process.env.OCEAN_DATA_FILE, 'utf8');
+  assert.equal(saved.includes(recoveryCode.replaceAll('-', '')), false);
+  assert.equal(JSON.stringify((await a.call('me')).data).includes('recoveryCode'), false);
+  assert.equal((await stranger.call('recovery', 'POST', { revision: 0 })).status, 401);
+  const restored = await b.call('restore', 'POST', {
+    code: recoveryCode.toLowerCase().replaceAll('-', ' '),
+  });
+  assert.equal(restored.status, 200);
+  assert.equal(restored.data.pet.id, original.id);
+  assert.equal(restored.data.pet.createdAt, original.createdAt);
+  assert.deepEqual(restored.data.pet.home, pet.home);
+  assert.deepEqual(restored.data.pet.journey, pet.journey);
+  assert.notEqual(a.values.get('ocean_owner'), b.values.get('ocean_owner'));
+  assert.equal(
+    (
+      await b.call('pet', 'PATCH', {
+        ...DEFAULT_APPEARANCE,
+        name: '同じ子',
+        revision: pet.revision,
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await a.call('me')).data.pet.name, '同じ子');
+  const next = await b.call('recovery', 'POST', { revision: pet.revision + 1 });
+  assert.equal(next.status, 200);
+  assert.notEqual(next.data.recoveryCode, recoveryCode);
+  assert.equal((await stranger.call('restore', 'POST', { code: recoveryCode })).status, 400);
+  assert.equal((await a.call('me')).data.pet.id, original.id);
+  assert.equal((await b.call('me')).data.pet.id, original.id);
+  assert.equal(
+    (await stranger.call('restore', 'POST', { code: next.data.recoveryCode })).data.pet.id,
+    original.id,
+  );
+});
+
+test('復元失敗と他サイト送信は現在の子を変えず、切替後も以前の子を残す', async () => {
+  const a = client(),
+    b = client(),
+    savedDevice = client();
+  const first = (await a.call('session', 'POST', {})).data.pet;
+  const second = (await b.call('session', 'POST', {})).data.pet;
+  const oldCode = (await b.call('recovery', 'POST', { revision: 0 })).data.recoveryCode;
+  const code = (await a.call('recovery', 'POST', { revision: 0 })).data.recoveryCode;
+  for (const invalid of [null, '', 'X'.repeat(39), '0'.repeat(32), ['bad']])
+    assert.equal((await b.call('restore', 'POST', { code: invalid })).status, 400);
+  assert.equal(
+    (await b.call('restore', 'POST', { code }, 'https://elsewhere.example')).status,
+    403,
+  );
+  assert.equal((await b.call('me')).data.pet.id, second.id);
+  assert.equal((await b.call('restore', 'POST', { code })).data.pet.id, first.id);
+  assert.equal(
+    (await b.call('pet', 'PATCH', { ...DEFAULT_APPEARANCE, expectedPetId: second.id, revision: 1 }))
+      .status,
+    409,
+  );
+  assert.equal(
+    (await b.call('pet', 'PATCH', { ...DEFAULT_APPEARANCE, expectedPetId: undefined, revision: 1 }))
+      .status,
+    409,
+  );
+  assert.equal(
+    (await savedDevice.call('restore', 'POST', { code: oldCode })).data.pet.id,
+    second.id,
+  );
+  const shared = await savedDevice.call('me');
+  assert.equal(JSON.stringify(shared.data.neighbors).includes('recovery'), false);
 });
 
 test.after(async () => {

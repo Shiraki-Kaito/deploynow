@@ -1,0 +1,71 @@
+#recovery-dialog {
+  width: min(520px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  padding: 24px;
+  overflow-y: auto;
+  background: linear-gradient(145deg, #104f60, #082f43);
+  border: 1px solid #69bcb77a;
+  border-radius: 24px;
+}
+#recovery-dialog p {
+  font-size: 1rem;
+  line-height: 1.65;
+}
+#recovery-dialog h2 {
+  font-size: 1.5rem;
+}
+#recovery-dialog h3 {
+  margin: 1rem 0;
+}
+#recovery-dialog section {
+  border-bottom: 1px solid #83c9c13d;
+  padding-bottom: 1rem;
+}
+#recovery-dialog textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  border: 1px solid #83c9c17a;
+  border-radius: 12px;
+  background: #052739;
+  color: #edfffc;
+  font: 1rem/1.6 monospace;
+  padding: 12px;
+  margin: 8px 0 12px;
+}
+#recovery-dialog .recovery-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 1rem;
+  line-height: 1.5;
+  margin: 16px 0;
+}
+#recovery-dialog .recovery-check input {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+}
+#recovery-dialog [hidden] {
+  display: none !important;
+}
+#recovery-dialog button {
+  min-height: 44px;
+}
+#recovery-message {
+  color: #c9fff2;
+}
+#picker-restore {
+  width: 100%;
+  margin-top: 8px;
+  min-height: 44px;
+}
+#loading-restore {
+  margin-top: 12px;
+}
+@media (max-width: 650px) {
+  #recovery-dialog {
+    padding: 18px;
+  }
+}

@@ -31,6 +31,7 @@ export function createSeaHabitat(scene) {
     update(seconds, distance = 0) {
       for (const tile of tiles) {
         // 24mの景色を連結。画面の後ろに抜けてから遠方の霧へ戻す。
+        if (!tile.root.visible) continue;
         const depth = wrapTravelDepth(distance + tile.index * 24, -24, 48);
         if (tile.depth !== undefined && depth < tile.depth && nextSea) {
           tile.habitat.set(nextSea, true);

@@ -53,6 +53,29 @@
 #recovery-dialog button {
   min-height: 44px;
 }
+#recovery-dialog button:not(.save):not(.close) {
+  padding: 10px 16px;
+  border: 1px solid #83c9c17a;
+  border-radius: 14px;
+  color: #edfffc;
+  background: #28758a;
+}
+#recovery-dialog .dialog-head {
+  position: sticky;
+  top: -24px;
+  z-index: 1;
+  background: #104759;
+  padding-block: 12px;
+}
+#recovery-dialog .close {
+  min-width: 44px;
+}
+#recovery-dialog textarea {
+  scroll-margin-block: 90px;
+}
+#recovery-dialog #recovery-output {
+  scroll-margin-top: 90px;
+}
 #recovery-message {
   color: #c9fff2;
 }
@@ -67,5 +90,8 @@
 @media (max-width: 650px) {
   #recovery-dialog {
     padding: 18px;
+  }
+  #recovery-dialog .dialog-head {
+    top: -18px;
   }
 }

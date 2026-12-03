@@ -42,6 +42,31 @@ test('水槽から初めて旅へ入っても背景を生成し、海域変更�
   assert.ok(visibleIce.length >= 12);
   habitat.set(polar, false);
   assert.ok(scene.children.every((part) => !part.visible));
+  const buffers = [];
+  scene.traverse((part) => {
+    if (part.instanceMatrix) buffers.push(part.instanceMatrix);
+    if (part.geometry?.attributes.position) buffers.push(part.geometry.attributes.position);
+  });
+  const versions = buffers.map((buffer) => buffer.version);
+  const positions = scene.children.map((part) => part.position.clone());
+  habitat.update(200, 200);
+  assert.deepEqual(
+    buffers.map((buffer) => buffer.version),
+    versions,
+    '非表示の景観をGPUへ再送しない',
+  );
+  assert.deepEqual(
+    scene.children.map((part) => part.position),
+    positions,
+    '非表示の景観を動かさない',
+  );
+  habitat.set(polar, true);
+  habitat.update(201, 201);
+  assert.notDeepEqual(
+    scene.children.map((part) => part.position),
+    positions,
+    '再表示で旅を再開する',
+  );
 });
 test('沈没船は有限の形状で、航路脇へ置くと中央を塞がない', () => {
   const wreck = createShipwreck();

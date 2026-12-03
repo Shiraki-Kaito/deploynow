@@ -1,3 +1,4 @@
+import { renderQuality } from './render-quality.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { globeFitDistance } from './voyage.js';
@@ -240,7 +241,7 @@ export async function createGlobe(container, onSelect) {
   const timer = new THREE.Timer();
   renderer.setAnimationLoop((timestamp) => {
     timer.update(timestamp);
-    if (!active) return;
+    if (!active || document.hidden) return;
     const seconds = timestamp / 1000;
     if (journey) {
       const position = toVector(positionOnJourney(journey, Date.now() + clockOffset), 1.03);
@@ -364,6 +365,14 @@ export async function createGlobe(container, onSelect) {
   function resize() {
     const rect = container.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
+    renderer.setPixelRatio(
+      renderQuality(
+        innerWidth,
+        innerHeight,
+        devicePixelRatio,
+        matchMedia('(pointer: coarse)').matches,
+      ).pixelRatio,
+    );
     renderer.setSize(rect.width, rect.height);
     camera.aspect = rect.width / rect.height;
     fitDistance = globeFitDistance(camera.fov, camera.aspect);

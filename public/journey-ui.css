@@ -723,3 +723,87 @@ body[data-choosing='true'] #travel-view-controls {
     padding: 18px;
   }
 }
+/* 小さい画面では名前を一行に収め、操作する箇所の読みやすさを優先する。 */
+@media (max-width: 650px) {
+  header {
+    gap: 10px;
+  }
+  header > div:first-child {
+    min-width: 0;
+    flex: 1;
+  }
+  .pet-title {
+    display: flex;
+    align-items: center;
+    max-width: 100%;
+    min-height: 44px;
+  }
+  #pet-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pet-title .edit-icon {
+    flex: 0 0 auto;
+    margin-left: 6px;
+  }
+  #world-panel .globe-tools {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #world-panel .globe-tools button,
+  #world-panel .globe-tools label {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  #globe-zoom-in,
+  #globe-zoom-out {
+    min-width: 44px;
+  }
+  body.journey-watching #travel-view-controls button {
+    min-height: 44px;
+    font-size: 14px;
+    padding: 8px;
+  }
+  body.journey-watching #travel-view-controls strong {
+    min-width: 0;
+    font-size: 14px;
+  }
+}
+@media (max-width: 1000px) and (max-height: 500px) and (orientation: landscape) {
+  body.journey-watching #travel-view-controls:not(.details-open) {
+    top: 76px;
+    right: 12px;
+    width: 210px;
+    padding: 10px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+  }
+  body.journey-watching #travel-view-controls:not(.details-open) strong {
+    margin: 0;
+    min-width: 0;
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body.journey-watching #travel-view-controls:not(.details-open) button {
+    margin: 0;
+    min-height: 44px;
+    padding: 8px;
+    font-size: 14px;
+  }
+  body.journey-watching #travel-map {
+    grid-column: 1 / -1;
+  }
+  body.journey-watching .controls {
+    top: auto;
+    left: auto;
+    right: 16px;
+    bottom: 74px;
+    width: auto;
+    transform: none;
+  }
+}

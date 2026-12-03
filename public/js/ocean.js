@@ -1,4 +1,5 @@
 import { createSurfaceShips } from './surface-ships.js';
+import { renderQuality } from './render-quality.js';
 import { seaGeography, seabedOffset } from './sea-geography.js';
 import { seaProfile } from './sea-profiles.js';
 import { neighborPose } from './neighbor-motion.js';
@@ -40,7 +41,8 @@ export function createOcean(container, initialPet) {
   const scenery = new THREE.Group();
   const TRAVEL_HEADING = -0.9;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  // 撮影時だけ直前に描画して転写するため、毎フレームのバッファ保持は不要。
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
   renderer.setClearColor(0x167e98);
   renderer.shadowMap.enabled = true;
@@ -856,7 +858,7 @@ export function createOcean(container, initialPet) {
   const timer = new THREE.Timer();
   renderer.setAnimationLoop((timestamp) => {
     timer.update(timestamp);
-    if (!active) return;
+    if (!active || document.hidden) return;
     const dt = Math.min(MAX_FRAME_SECONDS, timer.getDelta());
     elapsed += dt;
     tank.update(elapsed);
@@ -1033,6 +1035,19 @@ export function createOcean(container, initialPet) {
       button.setAttribute('aria-pressed', String(button.dataset.tankView === view));
   }
   function resize() {
+    const quality = renderQuality(
+      innerWidth,
+      innerHeight,
+      devicePixelRatio,
+      matchMedia('(pointer: coarse)').matches,
+    );
+    renderer.setPixelRatio(quality.pixelRatio);
+    if (sun.shadow.mapSize.x !== quality.shadowSize) {
+      sun.shadow.mapSize.set(quality.shadowSize, quality.shadowSize);
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+      sun.shadow.needsUpdate = true;
+    }
     const restoreFollow = followPet;
     const restoreTankView = tankView;
     pickerLayout = null;

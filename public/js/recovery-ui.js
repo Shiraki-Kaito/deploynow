@@ -72,6 +72,7 @@ export function createRecoveryUI({ request, getState, onIssued }) {
       snapshot = result.pet;
       $('recovery-code').value = result.recoveryCode;
       $('recovery-output').hidden = false;
+      $('recovery-output').scrollIntoView({ block: 'nearest' });
       $('recovery-replace-row').hidden = false;
       $('recovery-replace').checked = false;
       $('issue-recovery').textContent = '新しいコードを発行';
@@ -91,6 +92,7 @@ export function createRecoveryUI({ request, getState, onIssued }) {
     } catch {
       $('recovery-code').focus();
       $('recovery-code').select();
+      $('recovery-code').setSelectionRange(0, $('recovery-code').value.length);
       $('recovery-message').textContent = 'コードを選択しました。長押しなどでコピーしてください。';
     }
   };

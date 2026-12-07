@@ -413,6 +413,7 @@ async function showScreen(value) {
   ))
     element.inert = value !== 'pet';
   document.body.dataset.screen = value;
+  if (value === 'pet') ocean?.refreshLayout();
   $('world-panel').hidden = value !== 'world';
   $('history-panel').hidden = value !== 'history';
   for (const id of ['pet', 'world', 'history']) {
@@ -530,6 +531,7 @@ function setObservation(value) {
   if (value && (!state || !ocean || screen !== 'pet' || choosing)) return;
   observing = value;
   document.body.classList.toggle('observing', value);
+  ocean?.refreshLayout();
   $('observation-controls').hidden = !value;
   $(value ? 'stop-observing' : 'observe').focus();
 }

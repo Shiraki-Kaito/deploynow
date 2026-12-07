@@ -1070,6 +1070,39 @@ export function createOcean(container, initialPet) {
       );
     } else {
       camera.clearViewOffset();
+      // 背の低い水槽画面は、操作パネルを除いた領域へ全身を収める。
+      // 旅先・魚選択・鑑賞モードには、それぞれ既存の構図を使う。
+      if (
+        !traveling &&
+        !browsing &&
+        !document.body.classList.contains('observing') &&
+        innerWidth <= 1000 &&
+        innerHeight <= 650
+      ) {
+        const header = document.querySelector('header').getBoundingClientRect();
+        const homePanel = document.querySelector('.home-panel').getBoundingClientRect();
+        const actions = document.querySelector('.controls').getBoundingClientRect();
+        const footer = document.querySelector('footer').getBoundingClientRect();
+        const landscape = innerWidth > innerHeight && innerHeight <= 500;
+        const gap = 12;
+        const left = gap;
+        const top = header.bottom + gap;
+        const right = landscape ? Math.min(homePanel.left, actions.left) - gap : innerWidth - gap;
+        const bottom = landscape ? footer.top - gap : Math.min(homePanel.top, actions.top) - gap;
+        // 非表示の画面や初期読み込み中の空の矩形は採用しない。
+        if (right - left > 100 && bottom - top > 80 && homePanel.width > 0) {
+          visibleViewWidth = right - left;
+          visibleViewHeight = bottom - top;
+          camera.setViewOffset(
+            innerWidth,
+            innerHeight,
+            innerWidth / 2 - (left + right) / 2,
+            innerHeight / 2 - (top + bottom) / 2,
+            innerWidth,
+            innerHeight,
+          );
+        }
+      }
     }
     document.body.style.setProperty('--tank-preview-width', `${visibleViewWidth}px`);
     document.body.style.setProperty('--tank-preview-height', `${visibleViewHeight}px`);
@@ -1310,9 +1343,11 @@ export function createOcean(container, initialPet) {
   }
   changeFish(pet.species);
   return {
+    refreshLayout: resize,
     setPet,
     setBrowsing(value) {
       browsing = value;
+      resize();
       pickerLayout = null;
       tank.show(!value && !traveling);
       if (environment) habitat.set(environment.sea, !value && traveling);
@@ -1338,6 +1373,7 @@ export function createOcean(container, initialPet) {
       greetingUntil = 0;
       $('greeting').classList.add('quiet');
       if (value && preferredFollow) focusPet();
+      resize();
     },
     isTraveling: () => traveling,
     lookAtSurface() {

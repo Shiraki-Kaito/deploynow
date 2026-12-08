@@ -32,7 +32,7 @@ export function createSurfaceShips(scene, seed = Math.random() * 1000) {
       roughness: 0.38,
       metalness: 0.15,
       transparent: true,
-      opacity: 0.17,
+      opacity: 0.32,
       side: THREE.DoubleSide,
       depthWrite: false,
     }),
@@ -44,13 +44,19 @@ export function createSurfaceShips(scene, seed = Math.random() * 1000) {
   surface.material.onBeforeCompile = (shader) => {
     shader.uniforms.waveTime = waveTime;
     shader.vertexShader =
-      'uniform float waveTime;\n' +
+      'uniform float waveTime; varying vec2 surfaceCoord;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\ntransformed.z+=sin(position.x*.7+waveTime*.6)*.08+cos(position.y*.9-waveTime*.4)*.05;',
+        '#include <begin_vertex>\nsurfaceCoord=position.xy; transformed.z+=sin(position.x*.7+waveTime*.6)*.08+cos(position.y*.9-waveTime*.4)*.05;',
+      );
+    shader.fragmentShader =
+      'uniform float waveTime; varying vec2 surfaceCoord;\n' +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\nfloat ripple=sin(surfaceCoord.x*2.1+sin(surfaceCoord.y*.8+waveTime*.4)+waveTime*.65)*cos(surfaceCoord.y*1.7-waveTime*.5); float glint=pow(max(0.,ripple),8.); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.7,.94,.96),glint*.65); diffuseColor.a*=.65+glint*.7;',
       );
   };
-  surface.material.customProgramCacheKey = () => 'surface-undulation-v1';
+  surface.material.customProgramCacheKey = () => 'surface-undulation-v2';
   const material = new THREE.MeshStandardMaterial({ color: 0x344a51, roughness: 0.7 });
   const hullGeometry = new THREE.SphereGeometry(
     1,
@@ -140,6 +146,7 @@ export function createSurfaceShips(scene, seed = Math.random() * 1000) {
     start = null;
   return {
     focusPoint: () => boat.position.clone(),
+    height: () => surface.position.y || 4.2,
     set(sea, enabled) {
       visible = enabled && seaGeography(sea).ships;
       targetDepth = seaGeography(sea).depthMeters;

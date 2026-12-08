@@ -1,4 +1,5 @@
 import { createSurfaceShips } from './surface-ships.js';
+import { JourneySwim } from './journey-swim.js';
 import { createAffection } from './affection.js';
 import { renderQuality } from './render-quality.js';
 import { seaGeography, seabedOffset } from './sea-geography.js';
@@ -30,7 +31,6 @@ const REACTION_FACING_DISTANCE = 0.19;
 const MIN_FIN_SPEED = 0.12;
 // ゲーム内の移動感に合わせた景色の速度(m/s)。実際の地球上の移動速度とは別。
 const TRAVEL_SCENERY_SPEED = 1.6;
-const REDUCED_TRAVEL_SCENERY_SPEED = 0.35;
 const FOREGROUND_PARTICLE_SPEED_RATIO = 1.35;
 export function createOcean(container, initialPet, onCare = () => {}) {
   const affection = createAffection();
@@ -44,6 +44,8 @@ export function createOcean(container, initialPet, onCare = () => {}) {
   let traveling = false;
   let viewingSurface = false;
   let travelDistance = 0;
+  const journeySwim = new JourneySwim();
+  let journeySpeed = TRAVEL_SCENERY_SPEED;
   const travelOffset = new THREE.Vector2();
   const travelForward = new THREE.Vector3();
   const scenery = new THREE.Group();
@@ -695,14 +697,27 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     }
     if (traveling && !editing) {
       // 追従視点では魚を中心に保ち、前進量を景色側へ渡す。
-      desiredRotation.setFromAxisAngle(yAxis, TRAVEL_HEADING);
-      holder.quaternion.slerp(desiredRotation, 1 - Math.exp(-dt * 2));
-      holder.position.lerp(
-        new THREE.Vector3(0, 0.12 + Math.sin(elapsed * 0.7) * 0.06, 0),
-        1 - Math.exp(-dt * 2),
+      // 船底の深さと、傾いた体・ひれの余白を確保する。
+      const clearance = 1.05 + navigation.body.halfHeight + navigation.body.radius * 0.25;
+      const pose = journeySwim.update(
+        dt,
+        surfaceShips.height(),
+        clearance,
+        environment ? seaGeography(environment.sea).ships : true,
+        reducedMotion.matches,
       );
+      journeySpeed = pose.speed;
+      desiredRotation.setFromAxisAngle(yAxis, TRAVEL_HEADING);
+      desiredRotation.multiply(new THREE.Quaternion().setFromAxisAngle(xAxis, -pose.pitch));
+      holder.quaternion.slerp(desiredRotation, 1 - Math.exp(-dt * 2));
+      holder.position.x *= Math.exp(-dt * 2);
+      holder.position.z *= Math.exp(-dt * 2);
+      holder.position.y = pose.height;
       actor.setMotion('swim');
-      actor.drive = { speed: TRAVEL_SCENERY_SPEED / holder.scale.x, turnRate: 0 };
+      actor.drive = {
+        speed: Math.hypot(pose.speed, pose.verticalSpeed) / holder.scale.x,
+        turnRate: 0,
+      };
       actor.update(dt);
       return;
     }
@@ -873,8 +888,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     tank.update(elapsed);
     updatePet(dt);
     if (traveling && !browsing && !editing) {
-      const distance =
-        dt * (reducedMotion.matches ? REDUCED_TRAVEL_SCENERY_SPEED : TRAVEL_SCENERY_SPEED);
+      const distance = dt * journeySpeed;
       travelDistance += distance;
       travelForward.set(0, 0, 1).applyQuaternion(holder.quaternion);
       const heading = Math.atan2(travelForward.x, travelForward.z);
@@ -1383,6 +1397,10 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     setTraveling(value) {
       if (traveling === value) return;
       traveling = value;
+      journeySwim.reset(holder.position.y);
+      journeySwim.setMode('auto');
+      for (const button of document.querySelectorAll('[data-swim-depth]'))
+        button.setAttribute('aria-pressed', String(button.dataset.swimDepth === 'auto'));
       if (!value && viewingSurface) resetView();
       clearFood();
       tapUntil = 0;
@@ -1395,6 +1413,20 @@ export function createOcean(container, initialPet, onCare = () => {}) {
       resize();
     },
     isTraveling: () => traveling,
+    setSwimDepth(mode) {
+      if (!traveling) return;
+      journeySwim.setMode(mode);
+      if (!followPet) focusPet();
+      for (const button of document.querySelectorAll('[data-swim-depth]'))
+        button.setAttribute('aria-pressed', String(button.dataset.swimDepth === mode));
+      tell(
+        mode === 'surface'
+          ? 'ゆっくり、海面の光へ泳いでいきます。'
+          : mode === 'underwater'
+            ? '体を傾けて、水中へ潜っていきます。'
+            : '深さを変えながら、自由に泳ぎます。',
+      );
+    },
     lookAtSurface() {
       if (!traveling) return;
       viewingSurface = true;

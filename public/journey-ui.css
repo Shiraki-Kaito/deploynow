@@ -807,3 +807,27 @@ body[data-choosing='true'] #travel-view-controls {
     transform: none;
   }
 }
+#travel-view-controls .swim-depth {
+  display: flex;
+  gap: 4px;
+  grid-column: 1 / -1;
+}
+#travel-view-controls .swim-depth button {
+  flex: 1;
+  min-height: 44px;
+  padding: 8px 4px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+#travel-view-controls .swim-depth button[aria-pressed='true'] {
+  background: #a0dfd5;
+  color: #103b4b;
+}
+#travel-view-controls .swim-depth button:disabled {
+  opacity: 0.4;
+}
+@media (max-width: 1000px), (max-height: 650px) {
+  #travel-view-controls:not(.details-open) .swim-depth {
+    display: none;
+  }
+}

@@ -51,6 +51,8 @@ test('船は向きに沿って一定速度で進み、航路の端だけで向�
     ships = createSurfaceShips(root, 1);
   ships.set({ id: 'okinawa' }, true);
   ships.update(0);
+  assert.equal(ships.height(), root.getObjectByName('ocean-surface').position.y);
+  assert.ok(ships.height() > 4);
   root.updateMatrixWorld(true);
   assert.ok(root.getObjectByName('passing-hull').castShadow);
   assert.ok(new THREE.Box3().setFromObject(root.getObjectByName('passing-hull')).min.y > 3);

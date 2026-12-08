@@ -148,4 +148,7 @@ test('並泳への出入りは連続し、野生は元の遊泳帯を維持す�
   }
   assert.ok(seen);
   assert.ok(neighborPose(27, 0).z < -10);
+  const parallel = neighborPose(27, 0, { heading: -0.9, height: 0.3, speed: 1.4 });
+  assert.ok(Math.abs(parallel.heading + 0.9) < 1e-9);
+  assert.ok(Math.abs(parallel.speed - 1.4) < 1e-9);
 });

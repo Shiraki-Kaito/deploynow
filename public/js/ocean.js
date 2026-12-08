@@ -964,12 +964,22 @@ export function createOcean(container, initialPet, onCare = () => {}) {
       const pose = neighborPose(
         elapsed - neighbor.startedAt,
         neighbor.lane,
-        neighbor.familiar ? { heading: journeySwim.heading, height: holder.position.y } : null,
+        neighbor.familiar
+          ? { heading: journeySwim.heading, height: holder.position.y, speed: journeySpeed }
+          : null,
       );
       neighbor.parallel = pose.parallel;
       neighbor.group.position.set(pose.x, pose.y, pose.z);
-      neighbor.group.rotation.y = pose.heading;
-      neighbor.actor.drive = { speed: pose.speed / neighbor.group.scale.x, turnRate: 0 };
+      const headingDelta = Math.atan2(
+        Math.sin(pose.heading - neighbor.group.rotation.y),
+        Math.cos(pose.heading - neighbor.group.rotation.y),
+      );
+      const turn = headingDelta * (1 - Math.exp(-dt * 2));
+      neighbor.group.rotation.y += turn;
+      neighbor.actor.drive = {
+        speed: pose.speed / neighbor.group.scale.x,
+        turnRate: dt > 0 ? turn / dt : 0,
+      };
       neighbor.actor.update(dt);
       for (const { material, opacity } of neighbor.fadeMaterials)
         material.opacity = opacity * neighbor.presence;

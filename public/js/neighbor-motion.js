@@ -17,18 +17,30 @@ export function neighborPose(seconds, lane, companion) {
   if (companion) {
     const phase = (((seconds - 8) % 90) + 90) % 90;
     const weight = phase < 38 ? Math.sin((Math.PI * phase) / 38) ** 4 : 0;
+    const weightRate =
+      phase < 38
+        ? (4 * Math.sin((Math.PI * phase) / 38) ** 3 * Math.cos((Math.PI * phase) / 38) * Math.PI) /
+          38
+        : 0;
     const side = lane % 2 ? 1 : -1;
     const separation = 4.5 + lane;
     const x = Math.cos(companion.heading) * separation * side - Math.sin(companion.heading) * 3;
     const z = -Math.sin(companion.heading) * separation * side - Math.cos(companion.heading) * 3;
+    // 位置補間の接線に前進分を加え、近寄る途中も体と尾の推進を移動方向へ合わせる。
+    const forwardSpeed = companion.speed ?? 1.2;
+    const vx =
+      dx * (1 - weight) +
+      (x - pose.x) * weightRate +
+      Math.sin(companion.heading) * forwardSpeed * weight;
+    const vz =
+      dz * (1 - weight) +
+      (z - pose.z) * weightRate +
+      Math.cos(companion.heading) * forwardSpeed * weight;
     pose.x += (x - pose.x) * weight;
     pose.y += (companion.height - pose.y) * weight;
     pose.z += (z - pose.z) * weight;
-    pose.heading +=
-      Math.atan2(
-        Math.sin(companion.heading - pose.heading),
-        Math.cos(companion.heading - pose.heading),
-      ) * weight;
+    pose.heading = Math.atan2(vx, vz);
+    pose.speed = Math.hypot(vx, vz);
     pose.parallel = weight > 0.6;
   }
   return pose;

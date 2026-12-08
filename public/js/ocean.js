@@ -37,6 +37,8 @@ const MIN_FIN_SPEED = 0.12;
 const TRAVEL_SCENERY_SPEED = 1.6;
 const FOREGROUND_PARTICLE_SPEED_RATIO = 1.35;
 export function createOcean(container, initialPet, onCare = () => {}) {
+  let viewWidth = container.clientWidth,
+    viewHeight = container.clientHeight;
   const affection = createAffection();
   const affectionPoint = new THREE.Vector3();
   function expressCare(kind) {
@@ -70,8 +72,8 @@ export function createOcean(container, initialPet, onCare = () => {}) {
   scene.background = new THREE.Color(0x167e98);
   scene.fog = new THREE.FogExp2(0x16839c, WATER_FOG_DENSITY);
   const camera = new THREE.PerspectiveCamera(43, 1, 0.05, 65);
-  let visibleViewWidth = innerWidth,
-    visibleViewHeight = innerHeight;
+  let visibleViewWidth = viewWidth,
+    visibleViewHeight = viewHeight;
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.enablePan = false;
@@ -458,7 +460,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
       actor.object.position.sub(center);
       actorDimensions = swimmingBounds(actor.object, holder);
       holder.scale.setScalar((2.15 / actor.length) * visualSize());
-      holder.position.set(innerWidth < 650 ? -0.35 : -1.2, 0.1, -1.5);
+      holder.position.set(viewWidth < 650 ? -0.35 : -1.2, 0.1, -1.5);
       holder.rotation.y = 0.6;
       navigationKey = '';
       configureNavigation(true);
@@ -548,8 +550,8 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     const key = JSON.stringify([
       loadedSpecies,
       Math.round(scale * 1000),
-      innerWidth,
-      innerHeight,
+      viewWidth,
+      viewHeight,
       obstacleKey(items),
     ]);
     if (key === navigationKey) return;
@@ -567,7 +569,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
       DEFAULT_VIEW_DISTANCE,
       ((navigation.water.maxY + 1.6) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) * 0.65,
     );
-    if (innerWidth < 650) {
+    if (viewWidth < 650) {
       const horizontalFit =
         (navigation.body.radius + 0.9) /
         (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
@@ -656,8 +658,8 @@ export function createOcean(container, initialPet, onCare = () => {}) {
         const ray = new THREE.Raycaster();
         ray.setFromCamera(
           new THREE.Vector2(
-            ((rect.left + rect.width / 2) / innerWidth) * 2 - 1,
-            1 - ((rect.top + rect.height / 2) / innerHeight) * 2,
+            ((rect.left + rect.width / 2) / viewWidth) * 2 - 1,
+            1 - ((rect.top + rect.height / 2) / viewHeight) * 2,
           ),
           camera,
         );
@@ -669,8 +671,8 @@ export function createOcean(container, initialPet, onCare = () => {}) {
           2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * (camera.position.z - 1.05);
         const scale =
           Math.min(
-            (worldHeight * rect.height) / innerHeight / dimensions.y,
-            (worldHeight * camera.aspect * rect.width) / innerWidth / dimensions.x,
+            (worldHeight * rect.height) / viewHeight / dimensions.y,
+            (worldHeight * camera.aspect * rect.width) / viewWidth / dimensions.x,
           ) * 0.78;
         const center = bounds.getCenter(new THREE.Vector3()).multiplyScalar(scale);
         pickerLayout = { target: target.sub(center), scale, rotation: desiredRotation.clone() };
@@ -840,7 +842,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     }
     let angle = presentationYaw;
     if (mode === 'swimming') {
-      const swimWidth = innerWidth < 650 ? 0.4 : 1.1;
+      const swimWidth = viewWidth < 650 ? 0.4 : 1.1;
       travelTarget.set(
         Math.sin(elapsed * 0.19) * swimWidth + companionTraits(pet.id).favoriteX * 0.35,
         (pet.species === 'jellyfish' ? 0.38 : 0.05) + Math.sin(elapsed * 0.7) * 0.07,
@@ -999,8 +1001,8 @@ export function createOcean(container, initialPet, onCare = () => {}) {
           labelRay.set(camera.position, labelDirection.normalize());
           neighbor.label.hidden = labelRay.intersectObject(holder, true).length > 0;
         }
-        neighbor.label.style.left = `${((point.x + 1) * innerWidth) / 2}px`;
-        neighbor.label.style.top = `${((1 - point.y) * innerHeight) / 2}px`;
+        neighbor.label.style.left = `${((point.x + 1) * viewWidth) / 2}px`;
+        neighbor.label.style.top = `${((1 - point.y) * viewHeight) / 2}px`;
       }
     }
     const flow = environment?.current;
@@ -1057,8 +1059,8 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     $('follow-pet').textContent = '追いかけ中';
     $('tank-focus-pet').setAttribute('aria-pressed', 'true');
     $('tank-focus-home').setAttribute('aria-pressed', 'false');
-    const fraction = (visibleViewWidth / innerWidth) * (traveling ? 0.98 : 0.9);
-    const heightFraction = (visibleViewHeight / innerHeight) * 0.78;
+    const fraction = (visibleViewWidth / viewWidth) * (traveling ? 0.98 : 0.9);
+    const heightFraction = (visibleViewHeight / viewHeight) * 0.78;
     const distance = followingDistance(
       navigation.body,
       camera.fov,
@@ -1088,8 +1090,8 @@ export function createOcean(container, initialPet, onCare = () => {}) {
       view,
       camera.fov,
       camera.aspect,
-      visibleViewWidth / innerWidth,
-      visibleViewHeight / innerHeight,
+      visibleViewWidth / viewWidth,
+      visibleViewHeight / viewHeight,
     );
     controls.minPolarAngle = 0.02;
     controls.maxDistance = Math.max(controls.maxDistance, pose.distance + 1);
@@ -1102,9 +1104,11 @@ export function createOcean(container, initialPet, onCare = () => {}) {
       button.setAttribute('aria-pressed', String(button.dataset.tankView === view));
   }
   function resize() {
+    viewWidth = Math.max(1, container.clientWidth);
+    viewHeight = Math.max(1, container.clientHeight);
     const quality = renderQuality(
-      innerWidth,
-      innerHeight,
+      viewWidth,
+      viewHeight,
       devicePixelRatio,
       matchMedia('(pointer: coarse)').matches,
     );
@@ -1119,22 +1123,22 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     const restoreFollow = followPet;
     const restoreTankView = tankView;
     pickerLayout = null;
-    visibleViewWidth = innerWidth;
-    visibleViewHeight = innerHeight;
+    visibleViewWidth = viewWidth;
+    visibleViewHeight = viewHeight;
     if (editing) {
       const panel = $(editingPanelId).getBoundingClientRect(),
         previewGap = 16;
       // 横向きの小型端末も右パネルになるため、画面幅ではなく実際の配置で判定する。
-      if (panel.width < innerWidth * 0.8) visibleViewWidth = Math.max(1, panel.left - previewGap);
+      if (panel.width < viewWidth * 0.8) visibleViewWidth = Math.max(1, panel.left - previewGap);
       else visibleViewHeight = Math.max(1, panel.top - previewGap);
       // パネルの実寸から、残った水槽領域の中央へ魚を置く。
       camera.setViewOffset(
-        innerWidth,
-        innerHeight,
-        (innerWidth - visibleViewWidth) / 2,
-        (innerHeight - visibleViewHeight) / 2,
-        innerWidth,
-        innerHeight,
+        viewWidth,
+        viewHeight,
+        (viewWidth - visibleViewWidth) / 2,
+        (viewHeight - visibleViewHeight) / 2,
+        viewWidth,
+        viewHeight,
       );
     } else {
       camera.clearViewOffset();
@@ -1144,45 +1148,46 @@ export function createOcean(container, initialPet, onCare = () => {}) {
         !traveling &&
         !browsing &&
         !document.body.classList.contains('observing') &&
-        innerWidth <= 1000 &&
-        innerHeight <= 650
+        viewWidth <= 1000 &&
+        viewHeight <= 650
       ) {
         const header = document.querySelector('header').getBoundingClientRect();
         const homePanel = document.querySelector('.home-panel').getBoundingClientRect();
         const actions = document.querySelector('.controls').getBoundingClientRect();
         const footer = document.querySelector('footer').getBoundingClientRect();
-        const landscape = innerWidth > innerHeight && innerHeight <= 500;
+        const landscape = viewWidth > viewHeight && viewHeight <= 500;
         const gap = 12;
         const left = gap;
         const top = header.bottom + gap;
-        const right = landscape ? Math.min(homePanel.left, actions.left) - gap : innerWidth - gap;
+        const right = landscape ? Math.min(homePanel.left, actions.left) - gap : viewWidth - gap;
         const bottom = landscape ? footer.top - gap : Math.min(homePanel.top, actions.top) - gap;
         // 非表示の画面や初期読み込み中の空の矩形は採用しない。
         if (right - left > 100 && bottom - top > 80 && homePanel.width > 0) {
           visibleViewWidth = right - left;
           visibleViewHeight = bottom - top;
           camera.setViewOffset(
-            innerWidth,
-            innerHeight,
-            innerWidth / 2 - (left + right) / 2,
-            innerHeight / 2 - (top + bottom) / 2,
-            innerWidth,
-            innerHeight,
+            viewWidth,
+            viewHeight,
+            viewWidth / 2 - (left + right) / 2,
+            viewHeight / 2 - (top + bottom) / 2,
+            viewWidth,
+            viewHeight,
           );
         }
       }
     }
     document.body.style.setProperty('--tank-preview-width', `${visibleViewWidth}px`);
     document.body.style.setProperty('--tank-preview-height', `${visibleViewHeight}px`);
-    camera.aspect = innerWidth / innerHeight;
-    camera.fov = innerWidth < 650 ? 52 : 43;
+    camera.aspect = viewWidth / viewHeight;
+    camera.fov = viewWidth < 650 ? 52 : 43;
     camera.updateProjectionMatrix();
-    renderer.setSize(innerWidth, innerHeight);
+    renderer.setSize(viewWidth, viewHeight);
     configureNavigation();
     if (restoreFollow) focusPet();
     else if (restoreTankView !== 'front') setTankView(restoreTankView);
   }
   addEventListener('resize', resize);
+  addEventListener('ocean-viewport-resize', resize);
   resize();
   $('call').onclick = () => {
     if (actor && (pet.phase === 'home' || !pet.phase)) {
@@ -1210,8 +1215,8 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     const tapped = tapGesture.finish(e);
     if (!actor || browsing || editing || traveling || !tapped) return;
     const pointer = new THREE.Vector2(
-        (e.clientX / innerWidth) * 2 - 1,
-        1 - (e.clientY / innerHeight) * 2,
+        (e.clientX / viewWidth) * 2 - 1,
+        1 - (e.clientY / viewHeight) * 2,
       ),
       ray = new THREE.Raycaster();
     ray.setFromCamera(pointer, camera);
@@ -1500,7 +1505,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
       if (!editing || editingPanelId !== 'tank-dialog') return null;
       const ray = new THREE.Raycaster();
       ray.setFromCamera(
-        new THREE.Vector2((clientX / innerWidth) * 2 - 1, 1 - (clientY / innerHeight) * 2),
+        new THREE.Vector2((clientX / viewWidth) * 2 - 1, 1 - (clientY / viewHeight) * 2),
         camera,
       );
       return tank.pick(ray);

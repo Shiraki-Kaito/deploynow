@@ -1,3 +1,4 @@
+import { installViewportSizing } from './viewport.js';
 import { createMemoryUI } from './memory-ui.js';
 import { seaGeography } from './sea-geography.js';
 import { createOceanGuide } from './ocean-guide.js';
@@ -15,6 +16,8 @@ import { SPECIES } from './actors.js';
 import { SEA_PLACES, seaDescription } from './world.js';
 import { voyageEnvironment, voyageNeighbors, departureState } from './voyage.js';
 import { createSeaChooser } from './sea-chooser.js';
+installViewportSizing();
+
 const $ = (id) => document.getElementById(id);
 let state = null,
   ocean = null,

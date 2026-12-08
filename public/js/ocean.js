@@ -183,6 +183,10 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     float ripple=pow(.5+.5*sin(sandZ*12.+sin(sandX*1.4)*2.2+marineNoise(vec3(sandX*.9,0.,sandZ*.9))*6.),3.);
     float silt=marineGrain(vec3(sandX*.6,0.,sandZ*.6));
     float mineral=marineNoise(vec3(sandX*110.,0.,sandZ*110.));
+    float sediment=marineGrain(vec3(sandX*2.1,0.,sandZ*2.1));
+    float shellGrain=smoothstep(.74,.83,mineral)*(1.-smoothstep(18.,30.,length(vViewPosition)));
+    diffuseColor.rgb *= mix(vec3(.78,.80,.72),vec3(1.08,1.04,.96),sediment);
+    diffuseColor.rgb += vec3(.09,.08,.06)*shellGrain;
     diffuseColor.rgb *= mix(vec3(.48,.46,.41),vec3(1.06,1.03,.94),silt);
     diffuseColor.rgb *= .84+.11*sandGrain+.10*ripple+.06*mineral;
     diffuseColor.rgb *= 1.+.15*lightBand*causticStrength;
@@ -191,7 +195,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
         .replace(
           '#include <normal_fragment_begin>',
           `#include <normal_fragment_begin>
-        float sandHeight=.025*ripple+.005*sandGrain;
+        float sandHeight=.032*ripple+.006*sandGrain;
         vec3 surfaceX=dFdx(-vViewPosition), surfaceY=dFdy(-vViewPosition);
         vec3 slopeX=cross(surfaceY,normal), slopeY=cross(normal,surfaceX);
         float area=dot(surfaceX,slopeX);

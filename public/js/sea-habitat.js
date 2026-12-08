@@ -96,7 +96,10 @@ function createHabitatTile(scene, hasWreck, index, library) {
   let currentSea;
   let key = '';
   return {
-    setCompact: (value) => discoveries.setCompact(value),
+    setCompact(value) {
+      discoveries.setCompact(value);
+      details.setCompact(value);
+    },
     feature() {
       if (wreck.visible) return { x: wreck.position.x, z: wreck.position.z, kind: 'wreck' };
       if (currentSea?.biome === 'kelp') return { x: -7.5, z: -8, kind: 'kelp' };

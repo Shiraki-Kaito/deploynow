@@ -1,7 +1,13 @@
+import { seabedHeight } from './seabed-height.js';
 import { seaProfile } from './sea-profiles.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { naturalSurface, erodedRockGeometry } from './natural-surfaces.js';
+
+// 密度は見た目の調整値。軽量表示は従来の配置数を維持する。
+const FULL_DENSITY_MULTIPLIER = 1.35;
+const GROUND_EMBED_DEPTH = 0.025;
+const GROUND_BOUNDS_MARGIN = 0.35;
 
 function randomSequence(seed) {
   return () => {
@@ -19,7 +25,7 @@ function merged(geometries) {
 function plateCoral() {
   const parts = [];
   for (let i = 0; i < 4; i++) {
-    const g = new THREE.SphereGeometry(0.65 - i * 0.09, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+    const g = new THREE.SphereGeometry(0.65 - i * 0.09, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2);
     g.scale(1, 0.15, 1);
     const positions = g.attributes.position;
     for (let j = 0; j < positions.count; j++) {
@@ -31,7 +37,8 @@ function plateCoral() {
       positions.setXYZ(
         j,
         x * edge,
-        positions.getY(j) + 0.04 * Math.sin(angle * 6 + i) * radius,
+        positions.getY(j) +
+          (0.04 * Math.sin(angle * 6 + i) + 0.018 * Math.sin(angle * 19 + radius * 8)) * radius,
         z * edge,
       );
     }
@@ -57,7 +64,22 @@ function sponge() {
       [0.12, h],
       [0.1, h * 0.72],
     ].map((p) => new THREE.Vector2(...p));
-    const g = new THREE.LatheGeometry(points, 24);
+    const g = new THREE.LatheGeometry(points, 32);
+    const surface = g.attributes.position;
+    for (let j = 0; j < surface.count; j++) {
+      const x = surface.getX(j),
+        y = surface.getY(j),
+        z = surface.getZ(j);
+      const angle = Math.atan2(z, x);
+      const swell = 1 + 0.065 * Math.sin(angle * 5 + y * 9 + i);
+      surface.setXYZ(
+        j,
+        x * swell + 0.03 * Math.sin(y * 3 + i) * y,
+        y + (0.018 * Math.sin(angle * 4 + i) * y) / h,
+        z * swell,
+      );
+    }
+    g.computeVertexNormals();
     g.rotateZ((i - 1.5) * 0.13);
     g.translate((i - 1.5) * 0.22, 0, Math.sin(i) * 0.13);
     parts.push(g);
@@ -105,9 +127,9 @@ function shell() {
 }
 function grassClump() {
   const parts = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 13; i++) {
     const h = 0.38 + (i % 4) * 0.12,
-      g = new THREE.PlaneGeometry(0.055, h, 2, 8),
+      g = new THREE.PlaneGeometry(0.055, h, 3, 12),
       p = g.attributes.position;
     for (let j = 0; j < p.count; j++) {
       const t = (p.getY(j) + h / 2) / h;
@@ -115,7 +137,7 @@ function grassClump() {
         j,
         p.getX(j) * (1 - t * 0.85) + Math.sin(t * 2) * 0.12,
         t * h,
-        Math.sin(t * 3) * 0.07,
+        Math.sin(t * 3 + i * 0.4) * 0.07 + Math.abs(p.getX(j)) * Math.sin(t * 19 + i) * 0.35,
       );
     }
     g.rotateY(i * 2.4);
@@ -132,6 +154,10 @@ export function createSeafloorDetails(parent, seed = 1) {
   root.name = 'seafloor-details';
   parent.add(root);
   const swayTime = { value: 0 };
+  let compact = false,
+    currentSea;
+  const groundMatrix = new THREE.Matrix4(),
+    worldPoint = new THREE.Vector3();
   const rand = randomSequence(seed + 73),
     entries = [];
   const definitions = [
@@ -174,13 +200,14 @@ export function createSeafloorDetails(parent, seed = 1) {
       };
       material.customProgramCacheKey = () => key + '-rooted-grass';
     }
-    const mesh = new THREE.InstancedMesh(geometry, material, count);
+    const capacity = Math.ceil(count * FULL_DENSITY_MULTIPLIER);
+    const mesh = new THREE.InstancedMesh(geometry, material, capacity);
     mesh.name = name;
     mesh.castShadow = name !== 'seagrass';
     mesh.receiveShadow = true;
     const transform = new THREE.Object3D();
     // 複数の群落を航路の左右に配置。背の高い素材は中央4m以内へ入れない。
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < capacity; i++) {
       const cluster = i % 6,
         side = cluster % 2 ? 1 : -1;
       const x = side * (5.8 + (cluster % 3) * 1.4 + (rand() - 0.5) * 1.8);
@@ -194,41 +221,63 @@ export function createSeafloorDetails(parent, seed = 1) {
       mesh.setColorAt(i, new THREE.Color().setScalar(0.75 + rand() * 0.3));
     }
     mesh.computeBoundingSphere();
+    mesh.boundingSphere.radius += GROUND_BOUNDS_MARGIN;
     root.add(mesh);
-    entries.push({ mesh, biomes });
+    entries.push({ mesh, biomes, capacity });
   }
   return {
     update(seconds) {
       swayTime.value = seconds;
+      root.updateWorldMatrix(true, false);
+      for (const { mesh } of entries) {
+        if (!mesh.visible) continue;
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, groundMatrix);
+          worldPoint.setFromMatrixPosition(groundMatrix).applyMatrix4(root.matrixWorld);
+          // 親の潜水深度は継承し、砂丘の高さだけを海底と共有する。
+          groundMatrix.elements[13] = seabedHeight(worldPoint.x, worldPoint.z) - GROUND_EMBED_DEPTH;
+          mesh.setMatrixAt(i, groundMatrix);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+      }
     },
     set(sea) {
+      currentSea = sea;
       if (typeof sea === 'string') {
         for (const { mesh, biomes } of entries) mesh.visible = biomes.includes(sea);
         return;
       }
       const profile = seaProfile(sea);
-      entries.forEach(({ mesh }, index) => {
-        mesh.count = profile.density[index];
+      entries.forEach(({ mesh, capacity }, index) => {
+        mesh.count = Math.min(
+          capacity,
+          Math.round(profile.density[index] * (compact ? 1 : FULL_DENSITY_MULTIPLIER)),
+        );
         mesh.visible = mesh.count > 0;
         // 航路内は海底すれすれの小片だけにし、魚の遊泳空間を確保する。
-        if (index <= 1) {
+        if (index <= 1 || index === 5) {
           const random = randomSequence(seed + index * 109 + 31);
           const transform = new THREE.Object3D();
           for (let i = 0; i < Math.floor(mesh.count / 3); i++) {
             transform.position.set((random() - 0.5) * 9, -1.58, -24 + random() * 24);
             transform.rotation.set(0, random() * Math.PI * 2, 0);
             const width = index === 0 ? 0.1 + random() * 0.12 : 0.5 + random() * 0.4;
-            transform.scale.set(width, index === 0 ? 0.06 : 0.3, width);
+            transform.scale.set(width, index === 0 ? 0.06 : index === 5 ? 0.38 : 0.3, width);
             transform.updateMatrix();
             mesh.setMatrixAt(i, transform.matrix);
           }
           mesh.instanceMatrix.needsUpdate = true;
           mesh.computeBoundingSphere();
+          mesh.boundingSphere.radius += GROUND_BOUNDS_MARGIN;
         }
         if (index === 0) mesh.material.color.setHex(profile.rock);
         if (index >= 2 && index <= 4) mesh.material.color.setHex(profile.coral);
         if (index === 5) mesh.material.color.setHex(profile.plant);
       });
+    },
+    setCompact(value) {
+      compact = value;
+      if (currentSea) this.set(currentSea);
     },
     dispose() {
       root.removeFromParent();

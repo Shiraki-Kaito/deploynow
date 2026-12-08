@@ -1,7 +1,7 @@
 import { enableSceneryShadows } from './ocean-shadows.js';
-import { naturalSurface } from './natural-surfaces.js';
+import { naturalSurface, erodedRockGeometry } from './natural-surfaces.js';
 import * as THREE from 'three';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { decorationsFor, TANK_FLOOR, DECOR_TYPES } from './tank-layout.js';
 
 /** 同じ材質の静止部品を、外見を変えず一度の描画にまとめる。 */
@@ -54,40 +54,31 @@ function ornament(type) {
     return mesh;
   };
   if (type === 'rock') {
-    const rock = new THREE.IcosahedronGeometry(1, 7),
-      positions = rock.attributes.position;
-    for (let i = 0; i < positions.count; i++) {
-      const x = positions.getX(i),
-        y = positions.getY(i),
-        z = positions.getZ(i);
-      const uneven = 0.94 + 0.04 * Math.sin(x * 5 + z * 4) * Math.cos(y * 5 - z * 3);
-      // 底を広い面にして、球が砂の上に浮いて見える輪郭を避ける。
-      positions.setXYZ(i, x * uneven, Math.max(-0.65, y * uneven), z * uneven);
-    }
-    // 非共有頂点のまま法線を計算すると、変形後に三角形の面が目立ってしまう。
-    // この岩は画像UVを使わないため、同じ位置を共有して陰影だけをなめらかにする。
-    rock.deleteAttribute('normal');
-    rock.deleteAttribute('uv');
-    const smoothRock = mergeVertices(rock);
-    rock.dispose();
-    smoothRock.computeVertexNormals();
-    add(smoothRock, [0, 0.27, 0], [0.47, 0.42, 0.36]);
-    add(
-      new THREE.IcosahedronGeometry(1, 7).deleteAttribute('uv'),
-      [0.24, 0.14, 0.12],
-      [0.19, 0.2, 0.22],
-    );
+    add(erodedRockGeometry(9), [0, 0.27, 0], [0.47, 0.42, 0.36]);
+    add(erodedRockGeometry(6), [0.24, 0.14, 0.12], [0.19, 0.2, 0.22]);
   } else if (type === 'coral') {
     const branch = (from, to, radius) => {
       const start = new THREE.Vector3(...from),
         end = new THREE.Vector3(...to);
-      const delta = end.clone().sub(start);
-      const mesh = add(
-        new THREE.CylinderGeometry(radius * 0.65, radius, delta.length(), 12, 3),
-        start.clone().add(end).multiplyScalar(0.5).toArray(),
-        [1, 1, 1],
-      );
-      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+      const mid = start.clone().lerp(end, 0.5);
+      mid.x += Math.sin(end.y * 7 + end.z * 11) * 0.018;
+      const curve = new THREE.CatmullRomCurve3([start, mid, end]);
+      const geometry = new THREE.TubeGeometry(curve, 10, radius, 10, false);
+      const positions = geometry.attributes.position;
+      for (let ring = 0; ring <= 10; ring++) {
+        const center = curve.getPointAt(ring / 10);
+        for (let side = 0; side <= 10; side++) {
+          const index = ring * 11 + side;
+          const point = new THREE.Vector3()
+            .fromBufferAttribute(positions, index)
+            .sub(center)
+            .multiplyScalar(1 - (0.35 * ring) / 10)
+            .add(center);
+          positions.setXYZ(index, point.x, point.y, point.z);
+        }
+      }
+      geometry.computeVertexNormals();
+      add(geometry, [0, 0, 0], [1, 1, 1]);
       add(new THREE.SphereGeometry(radius * 0.7, 12, 8), to, [1, 1, 1]);
     };
     // 一本の根元から、太さを変えながら連続して分岐させる。

@@ -10,15 +10,16 @@ function kelpGeometry() {
   parts.push(stem.toNonIndexed());
   stem.dispose();
   for (let i = 0; i < 16; i++) {
-    const leaf = new THREE.PlaneGeometry(0.26, 0.95, 4, 10);
+    const leaf = new THREE.PlaneGeometry(0.26, 0.95, 6, 18);
     const positions = leaf.attributes.position;
     for (let j = 0; j < positions.count; j++) {
       const t = (positions.getY(j) + 0.475) / 0.95;
       positions.setXYZ(
         j,
-        positions.getX(j) * Math.sin(Math.PI * t),
+        positions.getX(j) * Math.sin(Math.PI * t) * (1 + 0.12 * Math.sin(t * 27 + i)),
         t * 0.8,
-        Math.sin(t * 2) * 0.35 + Math.sin(t * 10) * 0.035,
+        Math.sin(t * 2) * 0.35 +
+          (Math.sin(t * 18 + i) * 0.035 * Math.abs(positions.getX(j))) / 0.13,
       );
     }
     leaf.rotateZ((i % 2 ? 1 : -1) * 0.8);

@@ -10,11 +10,11 @@ float marineNoise(vec3 p) {
 float marineGrain(vec3 p) { return .57*marineNoise(p)+.28*marineNoise(p*2.03)+.15*marineNoise(p*4.07); }
 `;
 const patterns = {
-  rock: 'marineGrain(p*9.)*.65 + marineNoise(vec3(p.x*3., p.y*34., p.z*3.))*.35',
+  rock: 'marineGrain(p*7.)*.55 + marineNoise(vec3(p.x*4., p.y*28.+marineNoise(p*3.)*4., p.z*4.))*.25 + .2*marineNoise(p*85.)',
   wood: 'marineGrain(vec3(p.x*28.,p.y*28.,p.z*1.8))*.7 + .3*pow(abs(sin(p.x*72.+marineNoise(p*2.)*5.)),8.)',
   brain: '.5+.38*sin(p.x*32.+sin(p.z*21.+sin(p.y*16.))*2.6+p.y*20.)+.12*marineNoise(p*90.)',
-  coral: 'marineGrain(p*30.)*.65 + .35*pow(marineNoise(p*95.),3.)',
-  kelp: '.5+.25*sin(p.x*120.+p.y*4.)+.25*marineNoise(p*18.)',
+  coral: 'marineGrain(p*18.)*.45 + .55*smoothstep(.3,.65,marineNoise(p*85.))',
+  kelp: '.45+.12*sin(p.x*120.+p.y*4.)+.43*marineGrain(p*15.)',
   shell: '.45+.25*sin(p.z*85.+sin(p.x*12.))+.3*marineGrain(p*35.)',
   soft: 'marineGrain(p*38.)*.7+.3*marineNoise(p*85.)',
   rust: '.65*marineGrain(p*18.)+.35*pow(marineNoise(p*55.),2.)',
@@ -42,7 +42,17 @@ export function naturalSurface(material, kind) {
         '#include <color_fragment>',
         `#include <color_fragment>
       float relief=marineRelief(marinePosition);
-      diffuseColor.rgb *= mix(vec3(.57,.62,.59),vec3(1.08,1.04,.93),relief);
+      diffuseColor.rgb *= mix(vec3(.51,.54,.49),vec3(1.12,1.07,.96),relief);
+      ${
+        kind === 'rock'
+          ? `
+      float deposit=marineGrain(marinePosition*2.8);
+      float fissure=1.-smoothstep(.025,.085,abs(marineNoise(marinePosition*5.)-.48));
+      diffuseColor.rgb *= 1.-fissure*.24;
+      diffuseColor.rgb = mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.65,.81,.54),smoothstep(.52,.72,deposit)*.65);
+      `
+          : ''
+      }
     `,
       )
       .replace(
@@ -60,7 +70,7 @@ export function naturalSurface(material, kind) {
     `,
       );
   };
-  material.customProgramCacheKey = () => `marine-surface-${kind}-1`;
+  material.customProgramCacheKey = () => `marine-surface-${kind}-2`;
   return material;
 }
 
@@ -73,9 +83,10 @@ export function erodedRockGeometry(detail = 10) {
       y = positions.getY(i),
       z = positions.getZ(i);
     const erosion =
-      0.9 +
-      0.09 * Math.sin(x * 4.3 + z * 2.8) * Math.cos(y * 5.1 - z * 1.9) +
-      0.035 * Math.sin(x * 13 + y * 9) * Math.cos(z * 11);
+      0.86 +
+      0.14 * Math.sin(x * 4.3 + z * 2.8) * Math.cos(y * 5.1 - z * 1.9) +
+      0.045 * Math.sin(x * 13 + y * 9) * Math.cos(z * 11) -
+      0.055 * Math.exp(-Math.pow((y + 0.22 * Math.sin(x * 3 + z)) * 22, 2));
     positions.setXYZ(i, x * erosion, Math.max(-0.66, y * erosion), z * erosion);
   }
   source.deleteAttribute('normal');

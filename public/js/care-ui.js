@@ -33,7 +33,7 @@ export function createCareUI({ getState, getOcean, request, accept }) {
     $('care-location-note').textContent =
       pet.phase === 'home'
         ? '呼ぶとごあいさつ、水の中のタップで遊び、ごはんでお世話ができます。'
-        : '旅先でもごあいさつと、うちの子のタップで遊べます。ごはんは水槽に帰ってから。';
+        : '旅先では自由に泳ぐ姿を見守れます。タップで遊ぶ・ごはんは、水槽に帰ってから。';
   }
   function record(kind) {
     const petId = getState()?.pet.id;
@@ -88,7 +88,7 @@ export function createCareUI({ getState, getOcean, request, accept }) {
   $('close-care').onclick = () => $('care-dialog').close();
   $('care-return').onclick = () => $('care-dialog').close();
   $('care-greet').onclick = () => {
-    getOcean()?.showAffection();
+    if (getState()?.pet.phase === 'home') getOcean()?.showAffection();
     record('visit');
   };
   $('care-retry').onclick = () => {

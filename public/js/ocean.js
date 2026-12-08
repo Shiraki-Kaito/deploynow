@@ -19,7 +19,7 @@ import { SwimSteering } from './swim-steering.js';
 import { previewBounds, swimmingBounds, followingDistance } from './framing.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { loadActor, applyAppearance } from './actors.js';
+import { loadActor, applyAppearance, SPECIES } from './actors.js';
 import { PetReaction, reactionProfile, headingTo } from './pet-reaction.js';
 const $ = (id) => document.getElementById(id);
 const MAX_FRAME_SECONDS = 0.05;
@@ -44,12 +44,12 @@ export function createOcean(container, initialPet, onCare = () => {}) {
   let traveling = false;
   let viewingSurface = false;
   let travelDistance = 0;
-  const journeySwim = new JourneySwim();
+  const journeySwim = new JourneySwim(initialPet.id);
   let journeySpeed = TRAVEL_SCENERY_SPEED;
   const travelOffset = new THREE.Vector2();
   const travelForward = new THREE.Vector3();
   const scenery = new THREE.Group();
-  const TRAVEL_HEADING = -0.9;
+  const journeyBankAxis = new THREE.Vector3(0, 0, 1);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   // 撮影時だけ直前に描画して転写するため、毎フレームのバッファ保持は不要。
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -705,18 +705,24 @@ export function createOcean(container, initialPet, onCare = () => {}) {
         clearance,
         environment ? seaGeography(environment.sea).ships : true,
         reducedMotion.matches,
+        SPECIES.find((species) => species.id === pet.species)?.kind ?? 'fish',
       );
       journeySpeed = pose.speed;
-      desiredRotation.setFromAxisAngle(yAxis, TRAVEL_HEADING);
+      const previousForward = travelForward.set(0, 0, 1).applyQuaternion(holder.quaternion);
+      const previousHeading = Math.atan2(previousForward.x, previousForward.z);
+      desiredRotation.setFromAxisAngle(yAxis, pose.heading);
       desiredRotation.multiply(new THREE.Quaternion().setFromAxisAngle(xAxis, -pose.pitch));
+      desiredRotation.multiply(new THREE.Quaternion().setFromAxisAngle(journeyBankAxis, pose.bank));
       holder.quaternion.slerp(desiredRotation, 1 - Math.exp(-dt * 2));
       holder.position.x *= Math.exp(-dt * 2);
       holder.position.z *= Math.exp(-dt * 2);
       holder.position.y = pose.height;
       actor.setMotion('swim');
+      travelForward.set(0, 0, 1).applyQuaternion(holder.quaternion);
+      const turn = Math.atan2(travelForward.x, travelForward.z) - previousHeading;
       actor.drive = {
         speed: Math.hypot(pose.speed, pose.verticalSpeed) / holder.scale.x,
-        turnRate: 0,
+        turnRate: dt > 0 ? Math.atan2(Math.sin(turn), Math.cos(turn)) / dt : 0,
       };
       actor.update(dt);
       return;
@@ -1165,7 +1171,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
   renderer.domElement.addEventListener('pointercancel', (event) => tapGesture.cancel(event));
   renderer.domElement.addEventListener('pointerup', (e) => {
     const tapped = tapGesture.finish(e);
-    if (!actor || browsing || editing || !tapped) return;
+    if (!actor || browsing || editing || traveling || !tapped) return;
     const pointer = new THREE.Vector2(
         (e.clientX / innerWidth) * 2 - 1,
         1 - (e.clientY / innerHeight) * 2,
@@ -1398,9 +1404,6 @@ export function createOcean(container, initialPet, onCare = () => {}) {
       if (traveling === value) return;
       traveling = value;
       journeySwim.reset(holder.position.y);
-      journeySwim.setMode('auto');
-      for (const button of document.querySelectorAll('[data-swim-depth]'))
-        button.setAttribute('aria-pressed', String(button.dataset.swimDepth === 'auto'));
       if (!value && viewingSurface) resetView();
       clearFood();
       tapUntil = 0;
@@ -1413,20 +1416,6 @@ export function createOcean(container, initialPet, onCare = () => {}) {
       resize();
     },
     isTraveling: () => traveling,
-    setSwimDepth(mode) {
-      if (!traveling) return;
-      journeySwim.setMode(mode);
-      if (!followPet) focusPet();
-      for (const button of document.querySelectorAll('[data-swim-depth]'))
-        button.setAttribute('aria-pressed', String(button.dataset.swimDepth === mode));
-      tell(
-        mode === 'surface'
-          ? 'ゆっくり、海面の光へ泳いでいきます。'
-          : mode === 'underwater'
-            ? '体を傾けて、水中へ潜っていきます。'
-            : '深さを変えながら、自由に泳ぎます。',
-      );
-    },
     lookAtSurface() {
       if (!traveling) return;
       viewingSurface = true;

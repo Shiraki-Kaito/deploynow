@@ -60,8 +60,6 @@ function syncOcean(force = false) {
   $('watch-from-map').hidden = state.pet.phase === 'home';
   $('travel-location').textContent = environment.sea.name;
   $('look-surface').hidden = !seaGeography(environment.sea).ships;
-  document.querySelector('[data-swim-depth="surface"]').disabled = !seaGeography(environment.sea)
-    .ships;
   $('travel-current').textContent = travel
     ? `${seaTimeLabel(now, longitude)} / ${seaGeography(environment.sea).label} · 海域の水深約${seaGeography(environment.sea).depthMeters}m（演出） / ${environment.current.name} · ${environment.current.strength > 0.4 ? '流れに乗って' : 'ゆったり遊泳中'}`
     : '';
@@ -91,13 +89,6 @@ $('look-surface').onclick = () => {
   $('travel-details-toggle').setAttribute('aria-expanded', 'false');
 };
 $('travel-map').onclick = () => showScreen('world');
-for (const button of document.querySelectorAll('[data-swim-depth]')) {
-  button.onclick = () => {
-    ocean.setSwimDepth(button.dataset.swimDepth);
-    $('travel-view-controls').classList.remove('details-open');
-    $('travel-details-toggle').setAttribute('aria-expanded', 'false');
-  };
-}
 let selectedSeaId = 'hawaii';
 let departing = false;
 const seaChooser = createSeaChooser();

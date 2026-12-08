@@ -1,4 +1,5 @@
 import { seaGeography } from './sea-geography.js';
+import { createOceanGuide } from './ocean-guide.js';
 import { createRecoveryUI } from './recovery-ui.js';
 import { seaTimeLabel } from './sea-light.js';
 import { createTravelJournal } from './travel-journal.js';
@@ -24,6 +25,7 @@ let state = null,
   observing = false,
   pickerPet = null;
 const POLL_MS = 20000;
+createOceanGuide({ getPet: () => state?.pet, species: SPECIES });
 let watchingJourney = false,
   environmentKey = '',
   neighborsKey = '';

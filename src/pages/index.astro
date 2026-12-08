@@ -5,11 +5,17 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#073e53" />
     <meta name="description" content="自分だけの一匹と、世界の海を旅する水族館。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="うみのこ — 一匹と、世界の海へ" />
+    <meta property="og:description" content="28種類から迎えたうちの子が、世界の海を自由に旅する。会いに来て、眺めて、また送り出す水族館。" />
+    <meta property="og:url" content="https://uminoco-shiraki.lolipop-now.app/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>うみのこ — 一匹と、世界の海へ</title>
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/app-ui.css" />
     <link rel="stylesheet" href="/journey-ui.css" />
     <link rel="stylesheet" href="/recovery-ui.css" />
+    <link rel="stylesheet" href="/ocean-guide.css" />
     <script is:inline type="importmap">
       {
         "imports": {
@@ -123,6 +129,7 @@
         <p id="picker-status" role="status"></p>
         <button id="choose-species" class="save">この子にする → 名前・色を決める</button>
         <button id="picker-restore" type="button" class="text-button">前の端末のうちの子に戻る</button>
+        <button id="picker-guide" type="button" class="text-button">はじめての方へ · 遊び方</button>
       </div>
     </section>
     <section id="world-panel" class="screen-panel" aria-label="球体の世界の海" hidden>
@@ -247,6 +254,7 @@
         </div>
         <p class="note">変更は海の中ですぐにプレビューできます。</p>
         <button id="open-recovery" type="button" class="text-button">引き継ぎ・復元</button>
+        <button id="open-ocean-guide" type="button" class="text-button">うちの子の紹介・遊び方</button>
         <label>名前<input id="name-input" aria-describedby="name-error" maxlength="20" required value="しおまる" /></label>
         <p id="name-error" class="error" aria-live="polite"></p>
         <label>生きもの<select id="species"></select></label>
@@ -291,6 +299,25 @@
           このブラウザに旅の鍵を保存します。端末変更やCookie削除に備え、「引き継ぎ・復元」でコードを保管できます。
         </p>
       </form>
+    </dialog>
+    <dialog id="ocean-guide" aria-labelledby="ocean-guide-title">
+      <div class="guide-heading"><div><small>WELCOME TO YOUR OCEAN</small><h2 id="ocean-guide-title">一匹と、世界の海へ。</h2></div><button id="close-ocean-guide" type="button" aria-label="遊び方を閉じる">×</button></div>
+      <p class="guide-intro">会いに来て、眺めて、また送り出す。<br />あなたの一匹の、海のある暮らし。</p>
+      <section id="companion-guide" class="companion-guide" hidden>
+        <small>保存中のうちの子</small><h3 id="companion-guide-name"></h3>
+        <p id="companion-guide-age"></p><p id="companion-guide-look"></p>
+        <p class="companion-swim" id="companion-guide-swim"></p>
+      </section>
+      <ol class="guide-steps">
+        <li><strong>一匹を迎える</strong><p>28種類を左右にスワイプ。名前や色、模様を決めて保存します。約30日でこどもからおとなへ。お世話を休んでも弱ったりしません。</p></li>
+        <li><strong>水槽でふれあう</strong><p>水の中をタップすると、泳いで近くへ。「呼ぶ」「ごはん」で反応を楽しめます。「眺める」で操作を隠して、海を広く。</p></li>
+        <li><strong>世界の海へ送り出す</strong><p>「海の地図」の海の名前を押すと、写真と解説が開きます。「この海へ遊びに行く」で出発。旅中は「旅先の海で泳ぐ姿を見る」から会いに行けます。</p></li>
+        <li><strong>帰りを楽しみに待つ</strong><p>画面を閉じていても旅は続きます。水槽で約30分休むと自分でお出かけし、片道は最大15分。「旅の記録」に訪れた海や出会いが残ります。</p></li>
+      </ol>
+      <details><summary>水槽・写真・ほかの子との出会い</summary><p>水槽では岩・サンゴ・海藻の位置、大きさ、向き、色を編集できます。海の地図でホームの海も変更できます。</p><p>「撮影」では名前入り・名前なしを選べます。ほかの利用者の子には名前が付き、野生の魚には名前が付きません。近くに仲間がいない時は静かな海です。</p></details>
+      <details><summary>別の端末でも同じ子に会うには</summary><p>設定の「引き継ぎ・復元」でコードを発行し、自分だけが見られる場所へ保管してください。別端末で入力すると同じ子に戻れます。</p><p>コードを知る人は編集もできます。公開投稿や写真に載せないでください。すべての端末のCookieとコードを両方失うと復元できません。</p></details>
+      <details><summary>この海について・素材</summary><p>海域の特徴をもとにした景観です。海流、水深、旅行速度、成長は遊ぶための表現で、実測や生態の厳密な再現ではありません。名前・姿・ゲーム内の居場所はほかの利用者にも表示されます。実際の位置情報は使いません。</p><p>魚はsaltwater-fish-kit（CC0）と本作の追加モデル、描画はthree.js（MIT）、地図はNatural Earthを使用。海域写真の出典は各写真に表示しています。</p><a href="https://github.com/Shiraki-Kaito/deploynow" target="_blank" rel="noopener noreferrer">制作・素材の詳細を見る ↗</a></details>
+      <section class="guide-share"><h3>この海を紹介する</h3><p>友だちも、自分だけの一匹を迎えられます。</p><label for="ocean-share-url">作品の公開URL</label><input id="ocean-share-url" type="url" readonly value="https://uminoco-shiraki.lolipop-now.app/" /><button id="copy-ocean-url" type="button">公開URLをコピー</button><p id="ocean-share-message" role="status" aria-live="polite"></p></section>
     </dialog>
     <dialog id="recovery-dialog" aria-labelledby="recovery-title">
       <div class="dialog-head"><div><small>BACK TO YOUR OCEAN</small><h2 id="recovery-title">引き継ぎ・復元</h2></div><button id="close-recovery" type="button" class="close" aria-label="引き継ぎを閉じる">×</button></div>

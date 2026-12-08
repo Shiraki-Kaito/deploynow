@@ -1,4 +1,5 @@
 import { petNameError } from '../../public/js/pet-name.js';
+import { ensureCare, careSummary } from './care.js';
 import {
   growthAt,
   DEFAULT_TANK,
@@ -158,6 +159,7 @@ export function createPet(id, now) {
     revision: 0,
     onboardingComplete: false,
     createdAt: now,
+    care: { growthDays: 0, points: 0, day: -1, actions: [], daysTogether: 0 },
     history: [],
     itineraryIndex: 0,
     itineraryDirection,
@@ -185,6 +187,7 @@ function ensureHome(pet) {
   return true;
 }
 export function advancePet(pet, now) {
+  ensureCare(pet, now);
   let changed = ensureHome(pet),
     steps = 0;
   const visited = new Map();
@@ -243,13 +246,14 @@ export function advancePet(pet, now) {
   return changed;
 }
 export function publicPet(pet, now) {
+  ensureCare(pet, now);
   const position = positionOnJourney(pet.journey, now);
   return {
     id: pet.id,
     name: pet.name,
     species: pet.species,
     size: pet.size,
-    growth: growthAt(pet.createdAt, now),
+    growth: growthAt(pet.createdAt, now, pet.care.growthDays),
     phase: pet.phase || 'outbound',
     color: pet.color,
     tint: pet.tint,
@@ -266,6 +270,7 @@ export function ownPet(pet, now) {
     recoveryIssuedAt: pet.recovery?.issuedAt || null,
     revision: pet.revision,
     createdAt: pet.createdAt,
+    care: careSummary(pet, now),
     home: pet.home || {
       point: [...place('okinawa').point],
       name: place('okinawa').name,

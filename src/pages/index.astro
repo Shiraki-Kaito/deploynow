@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="/journey-ui.css" />
     <link rel="stylesheet" href="/recovery-ui.css" />
     <link rel="stylesheet" href="/ocean-guide.css" />
+    <link rel="stylesheet" href="/care.css" />
     <script is:inline type="importmap">
       {
         "imports": {
@@ -99,6 +100,7 @@
           <path d="M6 21c2 7 18 7 20 0M6 21h20M11 16l2-3M21 12l-2-3" />
           <circle cx="16" cy="6" r="1" /></svg
         ><span>ごはん</span></button
+      ><button id="open-care" aria-label="きずなと今日のお世話"><span class="care-heart" aria-hidden="true">♡</span><span>きずな</span></button
       ><button id="photo" aria-label="撮影">
         <svg viewBox="0 0 32 32">
           <path d="M5 11h6l2-4h6l2 4h6v15H5Z" />
@@ -255,6 +257,7 @@
         <p class="note">変更は海の中ですぐにプレビューできます。</p>
         <button id="open-recovery" type="button" class="text-button">引き継ぎ・復元</button>
         <button id="open-ocean-guide" type="button" class="text-button">うちの子の紹介・遊び方</button>
+        <button id="open-care-settings" type="button" class="text-button">きずなと今日のお世話</button>
         <label>名前<input id="name-input" aria-describedby="name-error" maxlength="20" required value="しおまる" /></label>
         <p id="name-error" class="error" aria-live="polite"></p>
         <label>生きもの<select id="species"></select></label>
@@ -300,6 +303,17 @@
         </p>
       </form>
     </dialog>
+    <dialog id="care-dialog" aria-labelledby="care-title">
+      <div class="care-heading"><div><small>GROWING TOGETHER</small><h2 id="care-title">うちの子とのきずな</h2></div><button id="close-care" type="button" aria-label="きずなを閉じる">×</button></div>
+      <p id="care-bond" class="care-bond"></p><p id="care-days"></p>
+      <label for="care-growth" id="care-growth-text">成長</label><progress id="care-growth" max="1" value="0"></progress>
+      <p id="care-today"></p>
+      <ul class="care-tasks"><li id="care-visit-status"></li><li id="care-play-status"></li><li id="care-feed-status"></li></ul>
+      <button id="care-greet" type="button">♥ 会いにきたよ · ごあいさつ</button>
+      <button id="care-return" type="button">海に戻ってふれあう</button>
+      <p id="care-location-note"></p><p id="care-save-status" role="status" aria-live="polite"></p><button id="care-retry" type="button" hidden>お世話の保存をもう一度試す</button>
+      <p class="note">成長するお世話は、それぞれ1日1回。3つで1日分、30日分でおとなになります。連打や開いたままでは育ちません。休んでも成長やきずなは減りません。これまで育った分はそのままです。</p>
+    </dialog>
     <dialog id="ocean-guide" aria-labelledby="ocean-guide-title">
       <div class="guide-heading"><div><small>WELCOME TO YOUR OCEAN</small><h2 id="ocean-guide-title">一匹と、世界の海へ。</h2></div><button id="close-ocean-guide" type="button" aria-label="遊び方を閉じる">×</button></div>
       <p class="guide-intro">会いに来て、眺めて、また送り出す。<br />あなたの一匹の、海のある暮らし。</p>
@@ -309,7 +323,7 @@
         <p class="companion-swim" id="companion-guide-swim"></p>
       </section>
       <ol class="guide-steps">
-        <li><strong>一匹を迎える</strong><p>28種類を左右にスワイプ。名前や色、模様を決めて保存します。約30日でこどもからおとなへ。お世話を休んでも弱ったりしません。</p></li>
+        <li><strong>一匹を迎える</strong><p>28種類を左右にスワイプ。名前や色、模様を決めて保存します。ごあいさつ・タップ・ごはんを毎日重ねると育ちます。3つのお世話を30日分でおとなへ。休んでも弱ったりしません。</p></li>
         <li><strong>水槽でふれあう</strong><p>水の中をタップすると、泳いで近くへ。「呼ぶ」「ごはん」で反応を楽しめます。「眺める」で操作を隠して、海を広く。</p></li>
         <li><strong>世界の海へ送り出す</strong><p>「海の地図」の海の名前を押すと、写真と解説が開きます。「この海へ遊びに行く」で出発。旅中は「旅先の海で泳ぐ姿を見る」から会いに行けます。</p></li>
         <li><strong>帰りを楽しみに待つ</strong><p>画面を閉じていても旅は続きます。水槽で約30分休むと自分でお出かけし、片道は最大15分。「旅の記録」に訪れた海や出会いが残ります。</p></li>

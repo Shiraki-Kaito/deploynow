@@ -15,7 +15,7 @@ function client() {
   return {
     values,
     async call(action, method = 'GET', body, origin = 'http://localhost:8003') {
-      if (body && ['pet', 'home', 'destination', 'return', 'recovery'].includes(action))
+      if (body && ['pet', 'home', 'destination', 'return', 'recovery', 'care'].includes(action))
         body = { expectedPetId: petId, ...body };
       const request = new Request('http://localhost:8003/api/' + action, {
         method,
@@ -226,6 +226,54 @@ test('復元失敗と他サイト送信は現在の子を変えず、切替後�
   );
   const shared = await savedDevice.call('me');
   assert.equal(JSON.stringify(shared.data.neighbors).includes('recovery'), false);
+});
+
+test('お世話APIは所有者・版・入力を検証し、同じ日の記録を一度だけ保存する', async () => {
+  const owner = client();
+  let pet = (await owner.call('session', 'POST', {})).data.pet;
+  assert.equal(
+    (await owner.call('care', 'POST', { revision: pet.revision, kind: 'visit' })).status,
+    400,
+  );
+  pet = (await owner.call('pet', 'PATCH', { ...DEFAULT_APPEARANCE, revision: pet.revision })).data
+    .pet;
+  assert.equal(
+    (await owner.call('care', 'POST', { revision: pet.revision, kind: 'bad' })).status,
+    400,
+  );
+  assert.equal(
+    (
+      await owner.call('care', 'POST', {
+        revision: pet.revision,
+        kind: 'visit',
+        expectedPetId: 'another',
+      })
+    ).status,
+    409,
+  );
+  const first = await owner.call('care', 'POST', { revision: pet.revision, kind: 'visit' });
+  assert.equal(first.status, 200);
+  assert.equal(first.data.pet.care.points, 1);
+  assert.equal(
+    (await owner.call('care', 'POST', { revision: pet.revision, kind: 'play' })).status,
+    409,
+  );
+  pet = first.data.pet;
+  const repeated = await owner.call('care', 'POST', { revision: pet.revision, kind: 'visit' });
+  assert.equal(repeated.data.pet.care.points, 1);
+  assert.equal(repeated.data.pet.revision, pet.revision);
+  assert.deepEqual((await owner.call('me')).data.pet.care.actions, ['visit']);
+  assert.equal(
+    (
+      await owner.call(
+        'care',
+        'POST',
+        { revision: pet.revision, kind: 'play' },
+        'https://elsewhere.example',
+      )
+    ).status,
+    403,
+  );
 });
 
 test.after(async () => {

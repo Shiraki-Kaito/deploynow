@@ -1,5 +1,6 @@
 import { seaGeography } from './sea-geography.js';
 import { createOceanGuide } from './ocean-guide.js';
+import { createCareUI } from './care-ui.js';
 import { createRecoveryUI } from './recovery-ui.js';
 import { seaTimeLabel } from './sea-light.js';
 import { createTravelJournal } from './travel-journal.js';
@@ -26,6 +27,7 @@ let state = null,
   pickerPet = null;
 const POLL_MS = 20000;
 createOceanGuide({ getPet: () => state?.pet, species: SPECIES });
+const careUI = createCareUI({ getState: () => state, getOcean: () => ocean, request, accept });
 let watchingJourney = false,
   environmentKey = '',
   neighborsKey = '';
@@ -101,7 +103,7 @@ const homeUI = createHomeUI({
   },
 });
 async function request(action, method = 'GET', data) {
-  if (data && ['pet', 'home', 'destination', 'return'].includes(action))
+  if (data && ['pet', 'home', 'destination', 'return', 'care'].includes(action))
     data = { ...data, expectedPetId: state?.pet.id };
   const response = await fetch('/api/' + action, {
     method,
@@ -114,7 +116,11 @@ async function request(action, method = 'GET', data) {
   } catch {
     throw new Error('海からの応答を読めませんでした。');
   }
-  if (!response.ok) throw new Error(result.error || '海につながりませんでした。');
+  if (!response.ok) {
+    const error = new Error(result.error || '海につながりませんでした。');
+    error.status = response.status;
+    throw error;
+  }
   return result;
 }
 function textElement(tag, text, className) {
@@ -154,13 +160,14 @@ async function accept(result) {
   }
   state = result;
   state.receivedAt = Date.now();
-  if (!ocean) ocean = createOcean($('ocean'), state.pet);
+  if (!ocean) ocean = createOcean($('ocean'), state.pet, careUI.record);
   else if (!editing) await ocean.setPet(state.pet);
   syncOcean(true);
   globe?.update(state.pet, state.serverTime, state.neighbors);
   updateHistory();
   updateJourney();
   updateDepartureButton();
+  careUI.render();
   $('connection-status').textContent =
     state.storage === 'file' ? 'このパソコンの海 · ドラッグで見回す' : '旅は画面を閉じても続きます';
 }
@@ -553,6 +560,7 @@ const refreshState = createStateRefresher({
     !!state &&
     !editing &&
     !savingAppearance &&
+    !careUI.isBusy() &&
     !choosing &&
     !$('tank-dialog').open &&
     !$('recovery-dialog').open &&

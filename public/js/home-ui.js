@@ -171,13 +171,13 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
     render(now) {
       const pet = getState().pet,
         home = pet.phase === 'home';
-      const growth = growthAt(pet.createdAt, now);
+      const growth = growthAt(pet.createdAt, now, pet.care?.growthDays);
       const minutes = Math.max(
         1,
         Math.ceil((pet.journey.startedAt + pet.journey.durationMs - now) / 60000),
       );
       $('growth-label').textContent =
-        `${growth.stage} · お迎えから${growth.ageDays}日 / 30日でおとなへ`;
+        `${growth.stage} · お迎えから${growth.ageDays}日 / お世話で育ちます`;
       $('home-status').textContent = home
         ? '水槽でのんびり'
         : pet.phase === 'returning'

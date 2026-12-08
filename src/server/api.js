@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { CARE_ACTIONS, recordCare } from './care.js';
 import {
   tokenHash,
   resolveOwner,
@@ -49,9 +50,17 @@ export async function handle(context) {
     const action = params.action;
     const now = Date.now();
     if (
-      !['session', 'me', 'pet', 'destination', 'home', 'return', 'recovery', 'restore'].includes(
-        action,
-      )
+      ![
+        'session',
+        'me',
+        'pet',
+        'destination',
+        'home',
+        'return',
+        'recovery',
+        'restore',
+        'care',
+      ].includes(action)
     )
       return json({ error: '見つかりません。' }, 404);
     const method = request.method;
@@ -64,6 +73,7 @@ export async function handle(context) {
       return: 'POST',
       recovery: 'POST',
       restore: 'POST',
+      care: 'POST',
     };
     if (allowed[action] !== method) return json({ error: '対応していない操作です。' }, 405);
     const input = method === 'GET' ? null : await body(request);
@@ -96,7 +106,7 @@ export async function handle(context) {
       }
       for (const traveler of Object.values(state.owners)) advancePet(traveler, now);
       let recoveryCode;
-      if (['pet', 'destination', 'home', 'return', 'recovery'].includes(action)) {
+      if (['pet', 'destination', 'home', 'return', 'recovery', 'care'].includes(action)) {
         if (input.expectedPetId !== pet.id)
           throw new InputError(
             'この端末のうちの子が変わりました。ページを開き直してください。',
@@ -107,7 +117,13 @@ export async function handle(context) {
             '別の画面で設定が変わりました。画面を開き直してから編集してください。',
             409,
           );
-        if (action === 'pet') {
+        if (action === 'care') {
+          if (!pet.onboardingComplete) throw new InputError('先にうちの子を迎えてください。');
+          if (!CARE_ACTIONS.includes(input.kind)) throw new InputError('選べないお世話です。');
+          if (input.kind === 'feed' && pet.phase !== 'home')
+            throw new InputError('ごはんは水槽にいる時にあげられます。');
+          if (recordCare(pet, input.kind, now)) pet.revision++;
+        } else if (action === 'pet') {
           Object.assign(pet, validateAppearance(input));
           pet.onboardingComplete = true;
           pet.revision++;

@@ -1,4 +1,5 @@
 import { createSurfaceShips } from './surface-ships.js';
+import { createAffection } from './affection.js';
 import { renderQuality } from './render-quality.js';
 import { seaGeography, seabedOffset } from './sea-geography.js';
 import { seaProfile } from './sea-profiles.js';
@@ -31,7 +32,14 @@ const MIN_FIN_SPEED = 0.12;
 const TRAVEL_SCENERY_SPEED = 1.6;
 const REDUCED_TRAVEL_SCENERY_SPEED = 0.35;
 const FOREGROUND_PARTICLE_SPEED_RATIO = 1.35;
-export function createOcean(container, initialPet) {
+export function createOcean(container, initialPet, onCare = () => {}) {
+  const affection = createAffection();
+  const affectionPoint = new THREE.Vector3();
+  function expressCare(kind) {
+    if (editing || browsing) return;
+    affection.show();
+    onCare(kind);
+  }
   let pet = initialPet;
   let traveling = false;
   let viewingSurface = false;
@@ -481,6 +489,7 @@ export function createOcean(container, initialPet) {
     if (!actor || (pet.phase && pet.phase !== 'home' && !editing)) return;
     clearFood();
     beginReaction('feed');
+    expressCare('feed');
     // 到着予定の頭の先に餌を置く。頭上に置いて素通りするのを防ぐ。
     mouthPosition(mouthWorld);
     const model = actor.mesh.root.children[0];
@@ -959,6 +968,8 @@ export function createOcean(container, initialPet) {
     if (elapsed > greetingUntil) $('greeting').classList.add('quiet');
     controls.update();
     renderer.render(scene, camera);
+    affectionPoint.copy(holder.position).project(camera);
+    affection.update(affectionPoint, active && holder.visible && !editing && !browsing);
   });
   function focusPet() {
     if (viewingSurface) controls.maxDistance = 8;
@@ -1121,6 +1132,7 @@ export function createOcean(container, initialPet) {
       actor.setMotion('swim');
       clearFood();
       greet();
+      expressCare('visit');
     }
   };
   $('feed').onclick = feed;
@@ -1139,7 +1151,7 @@ export function createOcean(container, initialPet) {
   renderer.domElement.addEventListener('pointercancel', (event) => tapGesture.cancel(event));
   renderer.domElement.addEventListener('pointerup', (e) => {
     const tapped = tapGesture.finish(e);
-    if (!actor || browsing || editing || (pet.phase && pet.phase !== 'home') || !tapped) return;
+    if (!actor || browsing || editing || !tapped) return;
     const pointer = new THREE.Vector2(
         (e.clientX / innerWidth) * 2 - 1,
         1 - (e.clientY / innerHeight) * 2,
@@ -1147,10 +1159,13 @@ export function createOcean(container, initialPet) {
       ray = new THREE.Raycaster();
     ray.setFromCamera(pointer, camera);
     if (ray.intersectObject(holder, true).length) {
-      greet();
-      tell('気づいて、ひれを揺らしてくれました。');
+      if (!traveling && pet.phase !== 'home') return;
+      if (!traveling) greet();
+      expressCare('play');
+      tell('♥ うれしそう！ そばにいるのが好きみたい。');
       return;
     }
+    if (pet.phase && pet.phase !== 'home') return;
     const point = ray.ray.intersectPlane(
       new THREE.Plane().setFromNormalAndCoplanarPoint(
         camera.getWorldDirection(new THREE.Vector3()),
@@ -1168,6 +1183,7 @@ export function createOcean(container, initialPet) {
     };
     const safe = navigation.nearest(requested);
     if (!safe) return;
+    expressCare('play');
     tapTarget.set(safe.x, safe.y, safe.z);
     clearFood();
     actor.setMotion('swim');
@@ -1343,6 +1359,9 @@ export function createOcean(container, initialPet) {
   }
   changeFish(pet.species);
   return {
+    showAffection() {
+      affection.show();
+    },
     refreshLayout: resize,
     setPet,
     setBrowsing(value) {

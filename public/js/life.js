@@ -11,9 +11,9 @@ export const TANK_OPTIONS = Object.freeze({
   light: ['day', 'sunset', 'moon', 'auto'],
 });
 export const DEFAULT_TANK = Object.freeze({ sand: 'pearl', decor: 'garden', light: 'auto' });
-export function growthAt(createdAt, now) {
+export function growthAt(createdAt, now, growthDays) {
   const ageDays = Math.max(0, (now - createdAt) / DAY_MS);
-  const progress = Math.min(1, ageDays / GROWTH_DAYS);
+  const progress = Math.min(1, Math.max(0, growthDays ?? ageDays) / GROWTH_DAYS);
   const smooth = progress * progress * (3 - 2 * progress);
   return {
     ageDays: Math.floor(ageDays),

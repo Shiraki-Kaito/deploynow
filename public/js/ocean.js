@@ -1,3 +1,4 @@
+import { createOceanLens } from './ocean-lens.js';
 import { seabedHeight } from './seabed-height.js';
 import { createWaterMedium, softenMarineParticles } from './water-optics.js';
 import { companionTraits } from './memory-catalog.js';
@@ -63,6 +64,8 @@ export function createOcean(container, initialPet, onCare = () => {}) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
   container.append(renderer.domElement);
+  const lens = createOceanLens(renderer);
+  const lensFocus = new THREE.Vector3();
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x167e98);
   scene.fog = new THREE.FogExp2(0x16839c, WATER_FOG_DENSITY);
@@ -112,7 +115,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     controls.update();
   }
   resetView();
-  const ambient = new THREE.HemisphereLight(0xc3f6ff, 0x20535e, 2.3);
+  const ambient = new THREE.HemisphereLight(0xd3dde2, 0x555044, 1.25);
   scene.add(ambient);
   const sun = new THREE.DirectionalLight(0xffe1b5, 3.5);
   sun.position.set(-3, 7, 4);
@@ -177,10 +180,10 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     float lightBand=pow(max(0.0,1.0-abs(a+b)*.7),15.0);
     // 砂粒と潮の砂紋は海底に固定し、光だけをゆっくり動かす。
     float sandGrain=marineNoise(vec3(sandX*55.,0.,sandZ*55.));
-    float ripple=.5+.5*sin(sandZ*18.+sin(sandX*.8)*2.+marineNoise(vec3(sandX*.9,0.,sandZ*.9))*1.5);
+    float ripple=pow(.5+.5*sin(sandZ*12.+sin(sandX*1.4)*2.2+marineNoise(vec3(sandX*.9,0.,sandZ*.9))*6.),3.);
     float silt=marineGrain(vec3(sandX*.6,0.,sandZ*.6));
     float mineral=marineNoise(vec3(sandX*110.,0.,sandZ*110.));
-    diffuseColor.rgb *= mix(vec3(.68,.73,.70),vec3(1.03,.98,.86),silt);
+    diffuseColor.rgb *= mix(vec3(.48,.46,.41),vec3(1.06,1.03,.94),silt);
     diffuseColor.rgb *= .84+.11*sandGrain+.10*ripple+.06*mineral;
     diffuseColor.rgb *= 1.+.15*lightBand*causticStrength;
   `,
@@ -188,7 +191,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
         .replace(
           '#include <normal_fragment_begin>',
           `#include <normal_fragment_begin>
-        float sandHeight=.015*ripple+.003*sandGrain;
+        float sandHeight=.025*ripple+.005*sandGrain;
         vec3 surfaceX=dFdx(-vViewPosition), surfaceY=dFdy(-vViewPosition);
         vec3 slopeX=cross(surfaceY,normal), slopeY=cross(normal,surfaceX);
         float area=dot(surfaceX,slopeX);
@@ -201,7 +204,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
   scene.add(seabed);
   const rockMaterial = naturalSurface(
     new THREE.MeshStandardMaterial({
-      color: 0x386f78,
+      color: 0x747a71,
       roughness: 0.95,
       flatShading: false,
     }),
@@ -293,7 +296,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
         float center=.5+.06*sin(rayUv.y*4.+lightTime*.18);
         float edge=max(0.,1.-abs(rayUv.x-center)*2.);
         float surfaceFlicker=.62+.18*sin(rayUv.y*8.-lightTime*.31)+.2*sin(rayUv.x*16.+lightTime*.22);
-        float a=pow(edge,3.)*sin(rayUv.y*3.14159)*surfaceFlicker*.065;
+        float a=pow(edge,3.)*sin(rayUv.y*3.14159)*surfaceFlicker*.032;
         gl_FragColor=vec4(mix(vec3(.50,.80,.90),lightColor,.35),a*lightStrength);
       }`,
   });
@@ -316,7 +319,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     particleGeometry,
     new THREE.PointsMaterial({
       color: 0xb0dce2,
-      size: 0.018,
+      size: 0.028,
       transparent: true,
       opacity: 0.35,
       depthWrite: false,
@@ -1047,7 +1050,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     particles.rotation.y = traveling ? scenery.rotation.y : Math.sin(elapsed * 0.025) * 0.03;
     if (elapsed > greetingUntil) $('greeting').classList.add('quiet');
     controls.update();
-    renderer.render(scene, camera);
+    renderOcean();
     affectionPoint.copy(holder.position).project(camera);
     affection.update(affectionPoint, active && holder.visible && !editing && !browsing);
   });
@@ -1382,12 +1385,14 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     waterMedium.apply(scene);
     lighting.set(
       config?.light ?? 'auto',
-      palette[0],
+      new THREE.Color(palette[0]).lerp(new THREE.Color(0x263b4b), 0.7).getHex(),
       config?.point?.[0] ?? value.point?.[0] ?? 0,
       Date.now() + seaClockOffsetMs,
     );
     floorTargetColor.setHex(
-      config ? { pearl: 0xa0c2bd, gold: 0xb5a87c, dark: 0x405c66 }[config.sand] : palette[1],
+      config
+        ? { pearl: 0xbcb9ac, gold: 0xb9ab83, dark: 0x585d5c }[config.sand]
+        : new THREE.Color(palette[1]).lerp(new THREE.Color(0xb5ae9e), 0.6).getHex(),
     );
     for (const rock of rocks) {
       rock.visible = !config;
@@ -1423,8 +1428,18 @@ export function createOcean(container, initialPet, onCare = () => {}) {
       return true;
     }
   }
+  function renderOcean() {
+    // 透明なクラゲは深度を書かないため、背景の深度で本体までぼかさない。
+    const focusRange = pet.species === 'jellyfish' ? camera.far : Math.max(1.2, visualSize() * 1.5);
+    lens.render(
+      scene,
+      camera,
+      followPet ? holder.getWorldPosition(lensFocus) : controls.target,
+      focusRange,
+    );
+  }
   function photo(location) {
-    renderer.render(scene, camera);
+    renderOcean();
     const canvas = document.createElement('canvas');
     canvas.width = renderer.domElement.width;
     canvas.height = renderer.domElement.height;

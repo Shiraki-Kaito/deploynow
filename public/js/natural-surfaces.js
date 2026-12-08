@@ -18,7 +18,7 @@ const patterns = {
   shell: '.45+.25*sin(p.z*85.+sin(p.x*12.))+.3*marineGrain(p*35.)',
   soft: 'marineGrain(p*38.)*.7+.3*marineNoise(p*85.)',
   rust: '.65*marineGrain(p*18.)+.35*pow(marineNoise(p*55.),2.)',
-  ceramic: '.7*marineGrain(p*23.)+.3*sin(p.y*95.)',
+  ceramic: '.94*marineGrain(p*23.)+.06*sin(p.y*95.)',
   concrete: '.6*marineGrain(p*16.)+.4*marineNoise(p*100.)',
 };
 /** UVの継ぎ目に依存しない地層・木目・ポリプ・葉脈の色と微細な凹凸。画像資源を持たない。 */

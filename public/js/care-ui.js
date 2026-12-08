@@ -1,7 +1,7 @@
 const ACTION_NAMES = { visit: 'ごあいさつ', play: 'タップで遊ぶ', feed: 'ごはん' };
 
 /** お世話の表示と直列の保存を管理する。演出は保存失敗と切り分ける。 */
-export function createCareUI({ getState, getOcean, request, accept }) {
+export function createCareUI({ getState, getOcean, request, accept, onReturn }) {
   const $ = (id) => document.getElementById(id);
   let queue = Promise.resolve(),
     pending = 0,
@@ -87,7 +87,10 @@ export function createCareUI({ getState, getOcean, request, accept }) {
   $('open-care').onclick = open;
   $('open-care-settings').onclick = open;
   $('close-care').onclick = () => $('care-dialog').close();
-  $('care-return').onclick = () => $('care-dialog').close();
+  $('care-return').onclick = () => {
+    $('care-dialog').close();
+    onReturn?.();
+  };
   $('care-greet').onclick = () => {
     if (getState()?.pet.phase === 'home') getOcean()?.showAffection();
     record('visit');

@@ -28,7 +28,15 @@ let state = null,
   pickerPet = null;
 const POLL_MS = 20000;
 createOceanGuide({ getPet: () => state?.pet, species: SPECIES });
-const careUI = createCareUI({ getState: () => state, getOcean: () => ocean, request, accept });
+const careUI = createCareUI({
+  getState: () => state,
+  getOcean: () => ocean,
+  request,
+  accept,
+  onReturn: () => {
+    if (state?.pet.phase !== 'home') watchJourney();
+  },
+});
 const memoryUI = createMemoryUI({ getState: () => state, request, accept });
 let watchingJourney = false,
   environmentKey = '',

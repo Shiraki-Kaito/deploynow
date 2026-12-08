@@ -51,7 +51,15 @@ export class JourneySwim {
       this.behavior
     ];
   }
-  update(dt, surfaceHeight, clearance, allowSurface = true, reducedMotion = false, kind = 'fish') {
+  update(
+    dt,
+    surfaceHeight,
+    clearance,
+    allowSurface = true,
+    reducedMotion = false,
+    kind = 'fish',
+    surroundings = {},
+  ) {
     dt = Math.max(0, Math.min(0.05, dt));
     this.seconds += dt;
     this.remaining -= dt;
@@ -61,13 +69,44 @@ export class JourneySwim {
     const baseSpeed = drifting ? 0.55 : broadTurns ? 1.15 : 1.6;
     const motionScale = reducedMotion ? 0.35 / 1.6 : 1;
     // クラゲは急加速させず脈動、その他は推進と滑泳の速度を滑らかにつなぐ。
-    const factor = drifting ? 0.8 + Math.sin(this.seconds * 1.5) * 0.12 : this.speedFactor;
+    // 見えている物の位置だけを使う。船の下では深さを取り、景物には弧を描いて沿う。
+    const shipNear = surroundings.ship && Math.hypot(surroundings.ship.x, surroundings.ship.z) < 12;
+    const landmark = surroundings.landmark;
+    const inspecting = landmark && Math.hypot(landmark.x, landmark.z) < 18;
+    const friend = surroundings.friend;
+    let observedHeading = this.headingTarget;
+    let observedDepth = this.depthFraction;
+    let observedSpeed = this.speedFactor;
+    let activity = this.behavior;
+    if (inspecting) {
+      const angle = Math.atan2(landmark.x, landmark.z);
+      const difference = Math.atan2(Math.sin(angle - this.heading), Math.cos(angle - this.heading));
+      observedHeading = this.heading + Math.max(-0.4, Math.min(0.4, difference)) * 0.65;
+      observedSpeed = 0.72;
+      activity = landmark.kind === 'wreck' ? 'inspect-wreck' : 'forest-edge';
+    }
+    if (surroundings.school && !inspecting && !drifting) {
+      const delta = surroundings.school.heading - this.heading;
+      observedHeading =
+        this.heading + Math.max(-0.3, Math.min(0.3, Math.atan2(Math.sin(delta), Math.cos(delta))));
+      observedSpeed = 0.9;
+      activity = 'follow-school';
+    }
+    if (friend) {
+      observedHeading = friend.heading;
+      observedSpeed = 0.85;
+      activity = 'parallel';
+    }
+    if (shipNear) {
+      observedDepth = Math.min(observedDepth, 0.2);
+      activity = 'under-ship';
+    }
+    const factor = drifting ? 0.8 + Math.sin(this.seconds * 1.5) * 0.12 : observedSpeed;
     const targetSpeed = baseSpeed * motionScale * factor;
     if (this.speed === null) this.speed = baseSpeed * motionScale * 0.85;
     this.speed += (targetSpeed - this.speed) * (1 - Math.exp(-dt * 0.65));
     const high = Math.max(BASE_HEIGHT, surfaceHeight - clearance);
-    const targetHeight =
-      BASE_HEIGHT + (high - BASE_HEIGHT) * (allowSurface ? this.depthFraction : 0);
+    const targetHeight = BASE_HEIGHT + (high - BASE_HEIGHT) * (allowSurface ? observedDepth : 0);
     const verticalLimit = Math.min(
       MAX_VERTICAL_SPEED * motionScale,
       this.speed * (drifting ? 0.2 : 0.25),
@@ -83,8 +122,16 @@ export class JourneySwim {
     const previousHeading = this.heading;
     const turnLimit = drifting ? 0.035 : broadTurns ? 0.055 : 0.09;
     const desiredTurn =
-      Math.max(-turnLimit, Math.min(turnLimit, (this.headingTarget - this.heading) * 0.4)) *
-      motionScale;
+      Math.max(
+        -turnLimit,
+        Math.min(
+          turnLimit,
+          Math.atan2(
+            Math.sin(observedHeading - this.heading),
+            Math.cos(observedHeading - this.heading),
+          ) * 0.4,
+        ),
+      ) * motionScale;
     this.turnRate += (desiredTurn - this.turnRate) * (1 - Math.exp(-dt * 1.4));
     this.heading += this.turnRate * dt;
     return {
@@ -95,7 +142,7 @@ export class JourneySwim {
       turnRate: dt > 0 ? (this.heading - previousHeading) / dt : 0,
       pitch: Math.atan2(this.velocity, this.speed),
       bank: drifting ? 0 : -this.turnRate * (broadTurns ? 2.1 : 1.4),
-      behavior: this.behavior,
+      behavior: activity,
     };
   }
 }

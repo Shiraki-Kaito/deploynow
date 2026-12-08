@@ -1,3 +1,15 @@
+import {
+  ensureMemories,
+  rememberEvent,
+  memorySummary,
+  souvenirFor,
+  recordMemoryRead,
+} from './memories.js';
+import {
+  DESTINATION_STAY_MS,
+  DISCOVERIES,
+  souvenirDecorationId,
+} from '../../public/js/memory-catalog.js';
 import { petNameError } from '../../public/js/pet-name.js';
 import { ensureCare, careSummary } from './care.js';
 import {
@@ -9,7 +21,7 @@ import {
   MAX_TRIP_MS,
 } from '../../public/js/life.js';
 import mask from '../../public/ocean-grid.json' with { type: 'json' };
-import { validateDecorations } from '../../public/js/tank-layout.js';
+import { validateDecorations, decorationsFor, DECOR_TYPES } from '../../public/js/tank-layout.js';
 import {
   SEA_PLACES,
   oceanRoute,
@@ -147,6 +159,7 @@ function plan(from, to, startedAt, destination) {
   };
 }
 function addHistory(pet, event) {
+  rememberEvent(pet, event);
   pet.history.unshift(event);
   pet.history = pet.history.slice(0, MAX_HISTORY);
 }
@@ -188,6 +201,7 @@ function ensureHome(pet) {
 }
 export function advancePet(pet, now) {
   ensureCare(pet, now);
+  ensureMemories(pet);
   let changed = ensureHome(pet),
     steps = 0;
   const visited = new Map();
@@ -201,7 +215,7 @@ export function advancePet(pet, now) {
     const previousStart = visited.get(key);
     if (previousStart !== undefined) {
       const cycleMs = pet.journey.startedAt - previousStart;
-      // 1周63件の履歴。最新100件を再現できる2周を残して長期間の不在を進める。
+      // 1周最大84件の履歴。最新100件を再現できる2周を残して長期間の不在を進める。
       const skip =
         cycleMs > 0 ? Math.max(0, Math.floor((now - pet.journey.startedAt) / cycleMs) - 2) : 0;
       if (skip) {
@@ -221,8 +235,35 @@ export function advancePet(pet, now) {
       addHistory(pet, {
         type: 'arrival',
         at,
-        text: `${pet.journey.destination}に到着。水槽へ帰ります。`,
+        seaId: seaDescription(pet.journey.points.at(-1)).id,
+        seaName: seaDescription(pet.journey.points.at(-1)).name,
+        biome: seaDescription(pet.journey.points.at(-1)).biome,
+        text: `${pet.journey.destination}に到着。しばらく海を探検します。`,
       });
+      const destination = pet.journey.destination;
+      pet.journey = {
+        ...restingJourney(pet.journey.points.at(-1), at),
+        durationMs: DESTINATION_STAY_MS,
+        destination,
+      };
+      pet.phase = 'visiting';
+    } else if (pet.phase === 'visiting') {
+      const sea = seaDescription(pet.journey.points.at(-1));
+      const discovery = DISCOVERIES[sea.biome] || DISCOVERIES.blue;
+      if (!ensureMemories(pet).seas[sea.id]?.discoveredAt)
+        addHistory(pet, {
+          type: 'discovery',
+          seaId: sea.id,
+          at,
+          text: `${sea.name}を探検。「${discovery.name}」を思い出に残しました。`,
+        });
+      else
+        addHistory(pet, {
+          type: 'exploration',
+          seaId: sea.id,
+          at,
+          text: `${sea.name}で約10分の探検を終え、水槽へ帰るところです。`,
+        });
       pet.journey = plan(pet.journey.points.at(-1), pet.home.point, at, '自分の水槽');
       pet.phase = 'returning';
     } else {
@@ -233,7 +274,7 @@ export function advancePet(pet, now) {
     changed = true;
     steps++;
   }
-  if (pet.phase !== 'home' && pet.journey.durationMs > MAX_TRIP_MS) {
+  if (!['home', 'visiting'].includes(pet.phase) && pet.journey.durationMs > MAX_TRIP_MS) {
     // 旧版の数時間の旅を、現在の進捗・位置を保ったまま新しい時間へ移行する。
     const progress = Math.max(
       0,
@@ -279,6 +320,7 @@ export function ownPet(pet, now) {
     onboardingComplete: pet.onboardingComplete !== false,
     journey: pet.journey,
     history: pet.history,
+    memories: memorySummary(pet, now),
     current: currentAt(positionOnJourney(pet.journey, now)),
   };
 }
@@ -340,6 +382,46 @@ function redirect(pet, point, destination, now, timeScale = 1) {
 export function setHome(pet, input, now) {
   ensureHome(pet);
   const next = { ...pet.home };
+  if (input.souvenir !== undefined) {
+    const souvenir = souvenirFor(pet, input.souvenir);
+    if (!souvenir) throw new InputError('まだ発見していない思い出です。');
+    const existing = decorationsFor(pet.home);
+    if (
+      existing.length >= 18 &&
+      !existing.some((item) => item.id === souvenirDecorationId(input.souvenir))
+    )
+      throw new InputError('水槽がいっぱいです。飾りをひとつ減らしてから置いてください。');
+    const id = souvenirDecorationId(input.souvenir);
+    if (!existing.some((item) => item.id === id)) {
+      // 奥から空き場所を探し、既存の飾りに重ねない。移動は配置エディタで変更できる。
+      const scale = 0.7;
+      const candidates = [-3.6, -2.4, -1.2, 0].flatMap((z) =>
+        [-2.4, 2.4, -1.2, 1.2, 0].map((x) => ({ x, z })),
+      );
+      const spot = candidates.find((point) =>
+        existing.every(
+          (item) =>
+            Math.hypot(item.x - point.x, item.z - point.z) >=
+            DECOR_TYPES[item.type].radius * item.scale +
+              DECOR_TYPES[souvenir.type].radius * scale +
+              0.1,
+        ),
+      );
+      if (!spot)
+        throw new InputError('飾れる場所が足りません。配置を少し空けてから試してください。');
+      next.decorations = validateDecorations([
+        ...existing,
+        {
+          id,
+          type: souvenir.type,
+          color: souvenir.color,
+          ...spot,
+          scale,
+          rotation: 30,
+        },
+      ]);
+    }
+  }
   if (input.decorations !== undefined) {
     try {
       next.decorations = validateDecorations(input.decorations);
@@ -358,6 +440,7 @@ export function setHome(pet, input, now) {
   // 全入力の検証が終わってから状態を書き換える。
   if (relocated) redirect(pet, next.point, '自分の水槽', now);
   pet.home = next;
+  if (input.souvenir !== undefined) recordMemoryRead(pet, 'souvenir', now);
   if (relocated) {
     pet.phase = 'returning';
     addHistory(pet, {
@@ -389,18 +472,19 @@ export function encounterPets(pet, others, now) {
     const view = publicPet(other, now);
     const distance = distanceKm(own.position, view.position);
     if (distance > 600) continue;
-    neighbors.push({ ...view, distanceKm: Math.round(distance) });
-    if (
-      !pet.history.some(
-        (event) =>
-          event.type === 'encounter' && event.petId === other.id && now - event.at < 86400000,
-      )
-    )
+    const friend = ensureMemories(pet).friends[other.id];
+    neighbors.push({
+      ...view,
+      familiar: !!friend && (friend.count > 1 || now - friend.lastAt >= 86400000),
+      distanceKm: Math.round(distance),
+    });
+    if (!friend || now - friend.lastAt >= 86400000)
       addHistory(pet, {
         type: 'encounter',
         petId: other.id,
+        petName: view.name,
         at: now,
-        text: `${view.name}と${own.sea.name}ですれ違いました。`,
+        text: `${view.name}と${own.sea.name}で${friend ? '再会しました' : '出会いました'}。`,
       });
   }
   return neighbors.sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 6);

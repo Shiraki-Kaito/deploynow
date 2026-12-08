@@ -103,9 +103,15 @@ export function globeFitDistance(fovDegrees, aspect) {
 export function departureState(pet, point, pending = false) {
   if (pending) return { disabled: true, label: '行き先を設定しています…' };
   const headingThere =
-    pet.phase === 'outbound' && point && distanceKm(point, pet.journey.points.at(-1)) < 1;
+    ['outbound', 'visiting'].includes(pet.phase) &&
+    point &&
+    distanceKm(point, pet.journey.points.at(-1)) < 1;
   return {
     disabled: !!headingThere,
-    label: headingThere ? '✓ この海へ向かっています' : 'この海へ遊びに行く',
+    label: headingThere
+      ? pet.phase === 'visiting'
+        ? '✓ この海を探検しています'
+        : '✓ この海へ向かっています'
+      : 'この海へ遊びに行く',
   };
 }

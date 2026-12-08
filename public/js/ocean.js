@@ -1,3 +1,4 @@
+import { companionTraits } from './memory-catalog.js';
 import { createSurfaceShips } from './surface-ships.js';
 import { JourneySwim } from './journey-swim.js';
 import { createAffection } from './affection.js';
@@ -385,13 +386,15 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     greetingRotation
       .setFromAxisAngle(yAxis, presentationYaw)
       .multiply(new THREE.Quaternion().setFromAxisAngle(xAxis, profile.greetingPitch));
-    approachSpeed = profile.speed * (0.88 + variation * 0.24);
+    const traits = companionTraits(pet.id, pet.care?.points);
+    reaction.greetingSeconds = traits.greetingSeconds;
+    approachSpeed = profile.speed * traits.speed * (0.88 + variation * 0.24);
     reaction.start(kind, variation);
     mode = reaction.phase;
     greetingTarget.set(
-      (variation - 0.5) * 0.5,
+      traits.favoriteX * 0.4 + (variation - 0.5) * 0.3,
       pet.species === 'jellyfish' ? 0.42 : 0.08 + variation * 0.07,
-      0.85 - Math.max(0, pet.size - 1) * 0.65,
+      traits.approachZ - Math.max(0, pet.size - 1) * 0.65,
     );
     if (navigation) {
       const safe = navigation.nearest(greetingTarget);
@@ -706,7 +709,32 @@ export function createOcean(container, initialPet, onCare = () => {}) {
         environment ? seaGeography(environment.sea).ships : true,
         reducedMotion.matches,
         SPECIES.find((species) => species.id === pet.species)?.kind ?? 'fish',
+        {
+          ship: surfaceShips.nearby(),
+          landmark: habitat.nearby(),
+          school: (() => {
+            const other = [...nearbyActors.values()].find(
+              (item) =>
+                item.wild &&
+                !item.leaving &&
+                item.group.position.length() < 18 &&
+                Math.sin(elapsed * 0.04) > 0.7,
+            );
+            return other ? { heading: other.group.rotation.y } : null;
+          })(),
+          friend: [...nearbyActors.values()].some((other) => other.parallel && !other.leaving)
+            ? { heading: journeySwim.headingTarget }
+            : null,
+        },
       );
+      const activityLabels = {
+        'follow-school': '小さな仲間の流れに沿っています',
+        'inspect-wreck': '沈没船のそばをゆっくり巡っています',
+        'forest-edge': '海の森に沿って泳いでいます',
+        parallel: '顔なじみと並んで泳いでいます',
+        'under-ship': '船の下で深さを取っています',
+      };
+      $('activity').textContent = activityLabels[pose.behavior] || '自由に海を泳いでいます';
       journeySpeed = pose.speed;
       const previousForward = travelForward.set(0, 0, 1).applyQuaternion(holder.quaternion);
       const previousHeading = Math.atan2(previousForward.x, previousForward.z);
@@ -819,7 +847,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     if (mode === 'swimming') {
       const swimWidth = innerWidth < 650 ? 0.4 : 1.1;
       travelTarget.set(
-        Math.sin(elapsed * 0.19) * swimWidth,
+        Math.sin(elapsed * 0.19) * swimWidth + companionTraits(pet.id).favoriteX * 0.35,
         (pet.species === 'jellyfish' ? 0.38 : 0.05) + Math.sin(elapsed * 0.7) * 0.07,
         Math.cos(elapsed * 0.19) * 0.5 - 0.4,
       );
@@ -933,7 +961,12 @@ export function createOcean(container, initialPet, onCare = () => {}) {
         nearbyActors.delete(id);
         continue;
       }
-      const pose = neighborPose(elapsed - neighbor.startedAt, neighbor.lane);
+      const pose = neighborPose(
+        elapsed - neighbor.startedAt,
+        neighbor.lane,
+        neighbor.familiar ? { heading: journeySwim.heading, height: holder.position.y } : null,
+      );
+      neighbor.parallel = pose.parallel;
       neighbor.group.position.set(pose.x, pose.y, pose.z);
       neighbor.group.rotation.y = pose.heading;
       neighbor.actor.drive = { speed: pose.speed / neighbor.group.scale.x, turnRate: 0 };
@@ -1232,6 +1265,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
       const previous = nearbyActors.get(other.id);
       if (previous && previous.species === other.species) {
         previous.leaving = false;
+        previous.familiar = !!other.familiar && !other.wild;
         applyAppearance(previous.actor, other);
         previous.group.scale.setScalar((0.85 / previous.actor.length) * other.size);
         if (previous.label) previous.label.textContent = other.name;
@@ -1280,6 +1314,8 @@ export function createOcean(container, initialPet, onCare = () => {}) {
           presence: 0,
           leaving: false,
           lane: index,
+          familiar: !!other.familiar && !other.wild,
+          wild: !!other.wild,
           startedAt: elapsed,
           label,
           species: other.species,

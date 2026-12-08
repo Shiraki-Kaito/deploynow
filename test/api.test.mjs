@@ -15,7 +15,10 @@ function client() {
   return {
     values,
     async call(action, method = 'GET', body, origin = 'http://localhost:8003') {
-      if (body && ['pet', 'home', 'destination', 'return', 'recovery', 'care'].includes(action))
+      if (
+        body &&
+        ['pet', 'home', 'destination', 'return', 'recovery', 'care', 'memory'].includes(action)
+      )
         body = { expectedPetId: petId, ...body };
       const request = new Request('http://localhost:8003/api/' + action, {
         method,
@@ -273,6 +276,43 @@ test('お世話APIは所有者・版・入力を検証し、同じ日の記録�
       )
     ).status,
     403,
+  );
+});
+
+test('思い出APIは所有権・版・種類を検証し、便り受取はごあいさつとして重複せず育つ', async () => {
+  const owner = client();
+  let pet = (await owner.call('session', 'POST', {})).data.pet;
+  pet = (await owner.call('pet', 'PATCH', { ...DEFAULT_APPEARANCE, revision: pet.revision })).data
+    .pet;
+  assert.equal(
+    (await owner.call('memory', 'POST', { revision: pet.revision, kind: 'invalid' })).status,
+    400,
+  );
+  assert.equal(
+    (
+      await owner.call('memory', 'POST', {
+        revision: pet.revision,
+        kind: 'letter',
+        expectedPetId: 'other',
+      })
+    ).status,
+    409,
+  );
+  let result = await owner.call('memory', 'POST', { revision: pet.revision, kind: 'letter' });
+  assert.equal(result.status, 200);
+  assert.equal(result.data.pet.care.growthDays, 1);
+  pet = result.data.pet;
+  result = await owner.call('memory', 'POST', { revision: pet.revision, kind: 'letter' });
+  assert.equal(result.data.pet.care.growthDays, 1);
+  assert.equal(result.data.pet.memories.metrics.letter.days, 1);
+  assert.equal(
+    (await owner.call('memory', 'POST', { revision: pet.revision, kind: 'album' })).status,
+    409,
+  );
+  assert.equal(
+    (await owner.call('home', 'PATCH', { revision: result.data.pet.revision, souvenir: 'arctic' }))
+      .status,
+    400,
   );
 });
 

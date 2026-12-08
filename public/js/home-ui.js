@@ -182,7 +182,9 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
         ? '水槽でのんびり'
         : pet.phase === 'returning'
           ? '水槽へ帰っています'
-          : '海へお出かけ中';
+          : pet.phase === 'visiting'
+            ? '旅先を探検中'
+            : '海へお出かけ中';
       if (!home && !$('tank-dialog').open) $('activity').textContent = $('home-status').textContent;
       $('home-schedule').textContent = home
         ? `あと約${minutes}分でお出かけ。水の中をタップして遊ぼう。`
@@ -195,7 +197,9 @@ export function createHomeUI({ getState, getOcean, request, accept, showWorld })
       $('away-time').textContent =
         pet.phase === 'returning'
           ? `帰宅まで約${minutes}分`
-          : `${pet.journey.destination}まで約${minutes}分。その後、水槽へ帰ります。`;
+          : pet.phase === 'visiting'
+            ? `${pet.journey.destination}をあと約${minutes}分探検します。`
+            : `${pet.journey.destination}まで約${minutes}分。到着後は10分ほど探検します。`;
       $('return-home').hidden = pet.phase === 'returning';
       for (const id of ['call', 'feed']) $(id).disabled = !home;
       for (const id of ['photo', 'observation-photo', 'follow-pet'])

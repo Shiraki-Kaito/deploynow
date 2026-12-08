@@ -1,3 +1,4 @@
+import { recordMemoryRead } from './memories.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { CARE_ACTIONS, recordCare } from './care.js';
 import {
@@ -60,6 +61,7 @@ export async function handle(context) {
         'recovery',
         'restore',
         'care',
+        'memory',
       ].includes(action)
     )
       return json({ error: '見つかりません。' }, 404);
@@ -74,6 +76,7 @@ export async function handle(context) {
       recovery: 'POST',
       restore: 'POST',
       care: 'POST',
+      memory: 'POST',
     };
     if (allowed[action] !== method) return json({ error: '対応していない操作です。' }, 405);
     const input = method === 'GET' ? null : await body(request);
@@ -106,7 +109,7 @@ export async function handle(context) {
       }
       for (const traveler of Object.values(state.owners)) advancePet(traveler, now);
       let recoveryCode;
-      if (['pet', 'destination', 'home', 'return', 'recovery', 'care'].includes(action)) {
+      if (['pet', 'destination', 'home', 'return', 'recovery', 'care', 'memory'].includes(action)) {
         if (input.expectedPetId !== pet.id)
           throw new InputError(
             'この端末のうちの子が変わりました。ページを開き直してください。',
@@ -117,7 +120,13 @@ export async function handle(context) {
             '別の画面で設定が変わりました。画面を開き直してから編集してください。',
             409,
           );
-        if (action === 'care') {
+        if (action === 'memory') {
+          if (!['letter', 'album', 'visit', 'souvenir'].includes(input.kind))
+            throw new InputError('選べない記録です。');
+          recordMemoryRead(pet, input.kind, now);
+          if (input.kind === 'letter' && pet.onboardingComplete) recordCare(pet, 'visit', now);
+          pet.revision++;
+        } else if (action === 'care') {
           if (!pet.onboardingComplete) throw new InputError('先にうちの子を迎えてください。');
           if (!CARE_ACTIONS.includes(input.kind)) throw new InputError('選べないお世話です。');
           if (input.kind === 'feed' && pet.phase !== 'home')

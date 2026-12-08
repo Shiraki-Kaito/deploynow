@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="/recovery-ui.css" />
     <link rel="stylesheet" href="/ocean-guide.css" />
     <link rel="stylesheet" href="/care.css" />
+    <link rel="stylesheet" href="/memory.css" />
     <script is:inline type="importmap">
       {
         "imports": {
@@ -169,6 +170,7 @@
         <p class="eyebrow">LITTLE MOMENTS, BIG OCEAN</p>
         <h1>旅の記録</h1>
         <p class="intro">あの海も、あの出会いも。</p>
+        <p id="memory-notice" role="status"></p><section id="memory-album" aria-label="ずっと残る思い出"></section>
         <section id="journal-summary" aria-label="旅のスタンプ帳"></section><div id="journal-filters" aria-label="思い出の種類"></div><div id="history-list"></div>
       </div>
     </section>
@@ -312,7 +314,7 @@
       <button id="care-greet" type="button">♥ 会いにきたよ · ごあいさつ</button>
       <button id="care-return" type="button">海に戻ってふれあう</button>
       <p id="care-location-note"></p><p id="care-save-status" role="status" aria-live="polite"></p><button id="care-retry" type="button" hidden>お世話の保存をもう一度試す</button>
-      <p class="note">成長するお世話は、それぞれ1日1回。3つで1日分、30日分でおとなになります。連打や開いたままでは育ちません。休んでも成長やきずなは減りません。これまで育った分はそのままです。</p>
+      <p class="note">毎日最初のお世話ひとつで1日分、30日分でおとなに。旅だよりの受け取りでも育ちます。追加のお世話はきずなに反映します。連打や開いたままでは育ちません。休んでも成長やきずなは減りません。これまで育った分はそのままです。</p>
     </dialog>
     <dialog id="ocean-guide" aria-labelledby="ocean-guide-title">
       <div class="guide-heading"><div><small>WELCOME TO YOUR OCEAN</small><h2 id="ocean-guide-title">一匹と、世界の海へ。</h2></div><button id="close-ocean-guide" type="button" aria-label="遊び方を閉じる">×</button></div>

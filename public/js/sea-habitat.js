@@ -16,6 +16,18 @@ export function createSeaHabitat(scene) {
   });
   let nextSea = null;
   return {
+    nearby() {
+      let nearest = null;
+      for (const tile of tiles) {
+        if (!tile.root.visible) continue;
+        const feature = tile.habitat.feature();
+        if (!feature) continue;
+        const point = tile.root.localToWorld(new THREE.Vector3(feature.x, 0, feature.z));
+        if (!nearest || point.lengthSq() < nearest.distance)
+          nearest = { x: point.x, z: point.z, kind: feature.kind, distance: point.lengthSq() };
+      }
+      return nearest;
+    },
     set(sea, visible) {
       if (visible) nextSea = sea;
       for (const tile of tiles) {
@@ -72,6 +84,11 @@ function createHabitatTile(scene, hasWreck, index) {
   let currentSea;
   let key = '';
   return {
+    feature() {
+      if (wreck.visible) return { x: wreck.position.x, z: wreck.position.z, kind: 'wreck' };
+      if (currentSea?.biome === 'kelp') return { x: -7.5, z: -8, kind: 'kelp' };
+      return null;
+    },
     show() {
       ice.visible = currentSea?.biome === 'polar';
       ornaments.show(currentSea?.biome !== 'polar');

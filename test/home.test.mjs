@@ -30,6 +30,8 @@ test('水槽で休憩→出発→帰路→帰宅が、画面を閉じていて�
   advancePet(pet, HOME_STAY_MS);
   assert.equal(pet.phase, 'outbound');
   advancePet(pet, pet.journey.startedAt + pet.journey.durationMs);
+  assert.equal(pet.phase, 'visiting');
+  advancePet(pet, pet.journey.startedAt + pet.journey.durationMs);
   assert.equal(pet.phase, 'returning');
   advancePet(pet, pet.journey.startedAt + pet.journey.durationMs);
   assert.equal(pet.phase, 'home');
@@ -102,6 +104,8 @@ test('旧版の長い旅は現在地と経路を保ち、新しい移動時間�
   assert.equal(pet.journey.durationMs, MAX_TRIP_MS);
   assert.ok(distanceKm(before, positionOnJourney(pet.journey, now)) < 0.0001);
   assert.deepEqual(pet.journey.points, points);
+  advancePet(pet, pet.journey.startedAt + pet.journey.durationMs);
+  assert.equal(pet.phase, 'visiting');
   advancePet(pet, pet.journey.startedAt + pet.journey.durationMs);
   assert.equal(pet.phase, 'returning');
 });

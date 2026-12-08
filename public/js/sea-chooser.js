@@ -1,3 +1,4 @@
+import { DISCOVERIES } from './memory-catalog.js';
 import { seaGuide } from './voyage.js';
 
 /** 地球儀で選んだ海の写真・解説ダイアログを担当する。 */
@@ -21,7 +22,7 @@ export function createSeaChooser() {
     subtitle.className = 'sea-card-subtitle';
     subtitle.textContent = guide.title;
     const description = document.createElement('p');
-    description.textContent = guide.description;
+    description.textContent = `${guide.description} 到着後は約10分探検し、「${(DISCOVERIES[guide.biome] || DISCOVERIES.blue).name}」を思い出に残せます。`;
     const caption = document.createElement('small');
     caption.textContent = guide.photo.caption;
     body.append(title, subtitle, description, caption);

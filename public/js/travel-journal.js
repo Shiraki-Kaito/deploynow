@@ -6,6 +6,8 @@ const EVENT_LABELS = {
   arrival: '到着',
   home: 'ホームへ',
   encounter: '海の出会い',
+  discovery: '海の発見',
+  exploration: '旅先の探検',
 };
 export function historyOverview(events) {
   const arrivals = events.filter((event) => event.type === 'arrival');
@@ -92,9 +94,16 @@ export function createTravelJournal(container, summary, filters) {
     filters.append(button);
   }
   return {
-    update(value) {
+    update(value, memory) {
       events = [...value].sort((a, b) => b.at - a.at);
       const overview = historyOverview(events);
+      if (memory) {
+        overview.visited = SEA_GUIDES.filter((sea) => memory.seas[sea.id]);
+        overview.encounters = Object.values(memory.friends).reduce(
+          (sum, friend) => sum + friend.count,
+          0,
+        );
+      }
       const wasOpen = summary.querySelector('details')?.open;
       summary.replaceChildren();
       const counts = element('div', '', 'journal-counts');
@@ -102,7 +111,10 @@ export function createTravelJournal(container, summary, filters) {
         element('strong', `${overview.visited.length} 海のスタンプ`),
         element('strong', `${overview.encounters} 回の出会い`),
       );
-      summary.append(counts, element('p', '保存中の直近100件から集めた思い出', 'note'));
+      summary.append(
+        counts,
+        element('p', 'スタンプと出会いはずっと保存。下の詳しい航海日誌は直近100件です。', 'note'),
+      );
       const stamps = element('div', '', 'sea-stamps');
       for (const sea of overview.visited) stamps.append(element('span', `⚓ ${sea.name}`));
       if (!overview.visited.length)

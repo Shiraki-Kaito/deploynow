@@ -1,0 +1,85 @@
+.memory-book {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid #86d9d544;
+  border-radius: 1.25rem;
+  background: linear-gradient(145deg, #12607599, #092d42cc);
+}
+.memory-book summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0.35rem;
+}
+.memory-book p {
+  line-height: 1.65;
+}
+.memory-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.8rem;
+}
+.discovery-card,
+.letter-card {
+  background: #032a3b80;
+  border: 1px solid #a5e4d92b;
+  padding: 1rem;
+  border-radius: 0.8rem;
+  margin-top: 0.6rem;
+}
+.discovery-card button {
+  display: block;
+  margin-top: 0.8rem;
+}
+.letter-card time {
+  color: #a5cfcf;
+  font-size: 0.8rem;
+}
+.memory-book progress {
+  width: 100%;
+  accent-color: #9be2d1;
+}
+.growth-portraits {
+  display: flex;
+  gap: 0.5rem;
+}
+.growth-portraits figure {
+  flex: 1;
+  min-width: 0;
+  margin: 0.5rem 0;
+  text-align: center;
+}
+.growth-portraits img {
+  width: 100%;
+  background: radial-gradient(ellipse, #25788a, #052936);
+  border-radius: 1rem;
+}
+#memory-notice {
+  line-height: 1.6;
+}
+@media (max-width: 480px) {
+  .memory-book {
+    padding: 0.8rem;
+  }
+  .memory-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.memory-book button {
+  min-height: 44px;
+  padding: 0.6rem 1rem;
+  color: #e8fff9;
+  background: #24798a;
+  border: 1px solid #a5ddd770;
+  border-radius: 1rem;
+  cursor: pointer;
+}
+.memory-book button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.memory-book button:focus-visible,
+.memory-book summary:focus-visible {
+  outline: 2px solid #c1fae3;
+  outline-offset: 3px;
+}

@@ -39,6 +39,7 @@ export class PetReaction {
   kind = 'call';
   seconds = 0;
   noticeSeconds = 0.35;
+  greetingSeconds = 3.8;
   start(kind, variation = 0.5) {
     if (
       !['call', 'feed'].includes(kind) ||
@@ -62,7 +63,10 @@ export class PetReaction {
       if (distance < 0.2 && Math.abs(facingError) < 0.2)
         this.transition(this.kind === 'feed' ? 'eating' : 'greeting');
       else if (this.seconds > 16) this.transition('swimming');
-    } else if ((this.phase === 'greeting' || this.phase === 'eating') && this.seconds > 3.8)
+    } else if (
+      (this.phase === 'greeting' || this.phase === 'eating') &&
+      this.seconds > (this.phase === 'greeting' ? this.greetingSeconds : 3.8)
+    )
       this.transition('swimming');
     return this.phase;
   }

@@ -146,6 +146,7 @@ export function createSurfaceShips(scene, seed = Math.random() * 1000) {
     start = null;
   return {
     focusPoint: () => boat.position.clone(),
+    nearby: () => (visible && boat.visible ? { x: boat.position.x, z: boat.position.z } : null),
     height: () => surface.position.y || 4.2,
     set(sea, enabled) {
       visible = enabled && seaGeography(sea).ships;

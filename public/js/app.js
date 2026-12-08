@@ -1,3 +1,4 @@
+import { createMemoryUI } from './memory-ui.js';
 import { seaGeography } from './sea-geography.js';
 import { createOceanGuide } from './ocean-guide.js';
 import { createCareUI } from './care-ui.js';
@@ -28,6 +29,7 @@ let state = null,
 const POLL_MS = 20000;
 createOceanGuide({ getPet: () => state?.pet, species: SPECIES });
 const careUI = createCareUI({ getState: () => state, getOcean: () => ocean, request, accept });
+const memoryUI = createMemoryUI({ getState: () => state, request, accept });
 let watchingJourney = false,
   environmentKey = '',
   neighborsKey = '';
@@ -103,7 +105,7 @@ const homeUI = createHomeUI({
   },
 });
 async function request(action, method = 'GET', data) {
-  if (data && ['pet', 'home', 'destination', 'return', 'care'].includes(action))
+  if (data && ['pet', 'home', 'destination', 'return', 'care', 'memory'].includes(action))
     data = { ...data, expectedPetId: state?.pet.id };
   const response = await fetch('/api/' + action, {
     method,
@@ -134,7 +136,7 @@ function speciesName(id) {
 }
 const journal = createTravelJournal($('history-list'), $('journal-summary'), $('journal-filters'));
 function updateHistory() {
-  journal.update(state.pet.history);
+  journal.update(state.pet.history, state.pet.memories);
   $('neighbors-list').replaceChildren();
   for (const pet of state.neighbors) {
     const card = document.createElement('article');
@@ -168,6 +170,8 @@ async function accept(result) {
   updateJourney();
   updateDepartureButton();
   careUI.render();
+  memoryUI.render();
+  memoryUI.visited();
   $('connection-status').textContent =
     state.storage === 'file' ? 'このパソコンの海 · ドラッグで見回す' : '旅は画面を閉じても続きます';
 }
@@ -192,10 +196,10 @@ function updateJourney() {
       ? 'ホームでひと休み'
       : state.pet.phase === 'returning'
         ? '水槽へ帰っています'
-        : journey.destination + 'へ';
+        : journey.destination + (state.pet.phase === 'visiting' ? 'を探検中' : 'へ');
   const remaining = Math.max(0, journey.startedAt + journey.durationMs - now);
   $('journey-time').textContent = remaining
-    ? `あと約 ${Math.ceil(remaining / 60000)} 分${state.pet.phase === 'home' ? 'でお出かけ' : state.pet.phase === 'returning' ? 'で帰宅' : 'で到着'}`
+    ? `あと約 ${Math.ceil(remaining / 60000)} 分${state.pet.phase === 'home' ? 'でお出かけ' : state.pet.phase === 'returning' ? 'で帰宅' : state.pet.phase === 'visiting' ? '探検して帰路へ' : 'で到着'}`
     : '次の旅へ向かっています';
   $('journey-progress').value = Math.min(
     1,
@@ -415,7 +419,9 @@ $('pet-form').addEventListener('submit', async (event) => {
 });
 async function showScreen(value) {
   if (observing) setObservation(false);
+  const openingAlbum = value === 'history' && screen !== 'history';
   screen = value;
+  if (openingAlbum) memoryUI.opened();
   ocean?.setActive(value === 'pet');
   for (const element of document.querySelectorAll(
     'header,.controls,.sea-note,.nearby-pill,footer,.home-panel,#away-card',
@@ -561,6 +567,7 @@ const refreshState = createStateRefresher({
     !editing &&
     !savingAppearance &&
     !careUI.isBusy() &&
+    !memoryUI.isBusy() &&
     !choosing &&
     !$('tank-dialog').open &&
     !$('recovery-dialog').open &&

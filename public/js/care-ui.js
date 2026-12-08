@@ -26,10 +26,11 @@ export function createCareUI({ getState, getOcean, request, accept }) {
       $(`care-${kind}-status`).textContent =
         `${done ? '♥' : '○'} ${name}${done ? ' · 今日もありがとう' : ''}`;
     }
-    $('care-today').textContent =
-      pet.care.actions.length === 3
-        ? '今日はばっちり。あとは、ゆっくり一緒に過ごそう。'
-        : `今日のお世話 ${pet.care.actions.length} / 3 · 毎日0時（日本時間）に新しい一日へ`;
+    $('care-today').textContent = pet.care.actions.length
+      ? '今日の成長は受け取りました。追加のお世話はきずなに。'
+      : '今日のお世話をひとつ。ごあいさつ・遊ぶ・ごはん、どれでも1日分育ちます。';
+    $('care-return').textContent =
+      pet.phase === 'home' ? '水槽に戻ってふれあう' : '自由に泳ぐ姿を見守る';
     $('care-location-note').textContent =
       pet.phase === 'home'
         ? '呼ぶとごあいさつ、水の中のタップで遊び、ごはんでお世話ができます。'

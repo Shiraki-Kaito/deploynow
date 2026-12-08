@@ -6,16 +6,24 @@ import * as THREE from 'three';
 import { createTank } from './tank.js';
 import { createShipwreck } from './sea-landmarks.js';
 import { wrapTravelDepth } from './travel-motion.js';
+import { createOceanObjectField, createOceanObjectLibrary } from './ocean-objects.js';
 
 /** 水槽と同じサンゴ・海藻を沖の景色として配置し、遊泳域の外に保つ。 */
-export function createSeaHabitat(scene) {
+export function createSeaHabitat(scene, options = {}) {
+  const library = createOceanObjectLibrary(options.caustics);
   const tiles = Array.from({ length: 3 }, (_, index) => {
     const root = new THREE.Group();
     scene.add(root);
-    return { root, habitat: createHabitatTile(root, index === 0, index), index };
+    return { root, habitat: createHabitatTile(root, index === 0, index, library), index };
   });
   let nextSea = null;
   return {
+    setCompact(value) {
+      for (const tile of tiles) {
+        tile.habitat.setCompact(value);
+        options.onMaterials?.(tile.root);
+      }
+    },
     nearby() {
       let nearest = null;
       for (const tile of tiles) {
@@ -36,11 +44,13 @@ export function createSeaHabitat(scene) {
         if (!tile.sea) {
           tile.habitat.set(sea, true);
           tile.sea = sea;
+          options.onMaterials?.(tile.root);
         }
         tile.habitat.show();
       }
     },
     update(seconds, distance = 0) {
+      library.update(seconds);
       for (const tile of tiles) {
         // 24mの景色を連結。画面の後ろに抜けてから遠方の霧へ戻す。
         if (!tile.root.visible) continue;
@@ -48,6 +58,7 @@ export function createSeaHabitat(scene) {
         if (tile.depth !== undefined && depth < tile.depth && nextSea) {
           tile.habitat.set(nextSea, true);
           tile.sea = nextSea;
+          options.onMaterials?.(tile.root);
         }
         tile.depth = depth;
         tile.root.position.z = depth;
@@ -56,7 +67,8 @@ export function createSeaHabitat(scene) {
     },
   };
 }
-function createHabitatTile(scene, hasWreck, index) {
+function createHabitatTile(scene, hasWreck, index, library) {
+  const discoveries = createOceanObjectField(scene, index, library);
   const details = createSeafloorDetails(scene, index * 317);
   const relief = createSeaRelief(scene, index);
   const geology = createSeaGeology(scene, index);
@@ -84,6 +96,7 @@ function createHabitatTile(scene, hasWreck, index) {
   let currentSea;
   let key = '';
   return {
+    setCompact: (value) => discoveries.setCompact(value),
     feature() {
       if (wreck.visible) return { x: wreck.position.x, z: wreck.position.z, kind: 'wreck' };
       if (currentSea?.biome === 'kelp') return { x: -7.5, z: -8, kind: 'kelp' };
@@ -103,6 +116,7 @@ function createHabitatTile(scene, hasWreck, index) {
       if (!visible || key === `${sea.id}:${sea.biome}`) return;
       key = `${sea.id}:${sea.biome}`;
       const profile = seaProfile(sea);
+      discoveries.set(sea);
       relief.set(sea);
       geology.set(sea);
       ice.scale.y = sea.id === 'southern' ? 1.45 : 1;
@@ -141,6 +155,7 @@ function createHabitatTile(scene, hasWreck, index) {
       });
     },
     update(seconds) {
+      discoveries.updateGround();
       ornaments.update(seconds);
       details.update(seconds);
       relief.update(seconds);

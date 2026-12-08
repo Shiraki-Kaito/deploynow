@@ -12,13 +12,19 @@ float marineGrain(vec3 p) { return .57*marineNoise(p)+.28*marineNoise(p*2.03)+.1
 const patterns = {
   rock: 'marineGrain(p*9.)*.65 + marineNoise(vec3(p.x*3., p.y*34., p.z*3.))*.35',
   wood: 'marineGrain(vec3(p.x*28.,p.y*28.,p.z*1.8))*.7 + .3*pow(abs(sin(p.x*72.+marineNoise(p*2.)*5.)),8.)',
+  brain: '.5+.38*sin(p.x*32.+sin(p.z*21.+sin(p.y*16.))*2.6+p.y*20.)+.12*marineNoise(p*90.)',
   coral: 'marineGrain(p*30.)*.65 + .35*pow(marineNoise(p*95.),3.)',
   kelp: '.5+.25*sin(p.x*120.+p.y*4.)+.25*marineNoise(p*18.)',
+  shell: '.45+.25*sin(p.z*85.+sin(p.x*12.))+.3*marineGrain(p*35.)',
+  soft: 'marineGrain(p*38.)*.7+.3*marineNoise(p*85.)',
+  rust: '.65*marineGrain(p*18.)+.35*pow(marineNoise(p*55.),2.)',
+  ceramic: '.7*marineGrain(p*23.)+.3*sin(p.y*95.)',
+  concrete: '.6*marineGrain(p*16.)+.4*marineNoise(p*100.)',
 };
 /** UVの継ぎ目に依存しない地層・木目・ポリプ・葉脈の色と微細な凹凸。画像資源を持たない。 */
 export function naturalSurface(material, kind) {
   const pattern = patterns[kind] ?? patterns.rock;
-  const bump = kind === 'rock' ? 0.035 : kind === 'wood' ? 0.018 : 0.006;
+  const bump = kind === 'brain' ? 0.018 : kind === 'rock' ? 0.035 : kind === 'wood' ? 0.018 : 0.006;
   material.onBeforeCompile = (shader) => {
     shader.vertexShader =
       'varying vec3 marinePosition;\n' +

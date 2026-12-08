@@ -1,3 +1,5 @@
+import { seabedHeight } from './seabed-height.js';
+import { createWaterMedium, softenMarineParticles } from './water-optics.js';
 import { companionTraits } from './memory-catalog.js';
 import { createSurfaceShips } from './surface-ships.js';
 import { JourneySwim } from './journey-swim.js';
@@ -74,6 +76,8 @@ export function createOcean(container, initialPet, onCare = () => {}) {
   controls.maxDistance = 8;
   controls.minPolarAngle = Math.PI * 0.34;
   controls.maxPolarAngle = Math.PI * 0.55;
+  let waterViewFactor = 1;
+  let waterMedium = null;
   let followPet = false;
   let preferredFollow = true;
   let tankView = 'front';
@@ -90,7 +94,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     viewingSurface = false;
     clearViewInertia();
     controls.minDistance = 2.6;
-    scene.fog.density = WATER_FOG_DENSITY;
+    waterViewFactor = 1;
     controls.maxDistance = Math.max(8, homeViewDistance + 2);
     controls.minPolarAngle = Math.PI * 0.34;
     controls.maxPolarAngle = Math.PI * 0.55;
@@ -141,10 +145,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
   for (let i = 0; i < vertices.count; i++) {
     const x = vertices.getX(i),
       z = vertices.getZ(i);
-    // 飾りを置ける底面は平らにする。外側だけ砂のうねりへ滑らかにつなぐ。
-    const outside = Math.max(0, Math.abs(x) - 4.2, Math.abs(z + 1.7) - 4);
-    const dunes = Math.sin(x * 0.7 + z * 0.3) * 0.12 + Math.sin(z * 0.65) * 0.17;
-    vertices.setY(i, TANK_FLOOR + dunes * THREE.MathUtils.smoothstep(outside, 0, 2));
+    vertices.setY(i, seabedHeight(x, z));
   }
   floorGeometry.computeVertexNormals();
   const causticUniform = { value: 0 },
@@ -208,7 +209,10 @@ export function createOcean(container, initialPet, onCare = () => {}) {
   );
   const rocks = [];
   const tank = createTank(scene);
-  const habitat = createSeaHabitat(scenery);
+  const habitat = createSeaHabitat(scenery, {
+    caustics: causticStrength,
+    onMaterials: (root) => waterMedium?.apply(root),
+  });
   scene.add(scenery);
   const surfaceShips = createSurfaceShips(scene);
   let targetSeabedOffset = 0;
@@ -268,23 +272,30 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     scene.add(group);
     weeds.push({ group, phase: Math.random() * 6 });
   }
-  // 透明な光の柱と水中の粒子で、ゲームらしい奥行きを作る。
+  // 水面の揺れで明暗がほどける光芒と微粒子で、水柱の奥行きを出す。
   const rayStrength = { value: 1 };
+  const rayTime = { value: 0 };
   const driftingScenery = [...rocks, ...weeds.map((weed) => weed.group)];
   for (const mesh of driftingScenery) {
     mesh.userData.travelOriginZ = mesh.position.z;
     scenery.add(mesh);
   }
   const rayMaterial = new THREE.ShaderMaterial({
-    uniforms: { lightStrength: rayStrength },
+    uniforms: { lightStrength: rayStrength, lightTime: rayTime, lightColor: { value: sun.color } },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
     vertexShader:
       'varying vec2 rayUv; void main(){rayUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-    fragmentShader:
-      'uniform float lightStrength; varying vec2 rayUv; void main(){float a=pow(sin(rayUv.x*3.14159),3.0)*sin(rayUv.y*3.14159)*0.055;gl_FragColor=vec4(0.64,0.93,0.87,a*lightStrength);}',
+    fragmentShader: `uniform float lightStrength; uniform float lightTime; uniform vec3 lightColor; varying vec2 rayUv;
+      void main(){
+        float center=.5+.06*sin(rayUv.y*4.+lightTime*.18);
+        float edge=max(0.,1.-abs(rayUv.x-center)*2.);
+        float surfaceFlicker=.62+.18*sin(rayUv.y*8.-lightTime*.31)+.2*sin(rayUv.x*16.+lightTime*.22);
+        float a=pow(edge,3.)*sin(rayUv.y*3.14159)*surfaceFlicker*.065;
+        gl_FragColor=vec4(mix(vec3(.50,.80,.90),lightColor,.35),a*lightStrength);
+      }`,
   });
   for (let i = 0; i < 7; i++) {
     const ray = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 12), rayMaterial);
@@ -311,7 +322,10 @@ export function createOcean(container, initialPet, onCare = () => {}) {
       depthWrite: false,
     }),
   );
+  softenMarineParticles(particles.material);
   scene.add(particles);
+  waterMedium = createWaterMedium(scene, particles.material);
+  waterMedium.apply(scene);
   let seaClockOffsetMs = 0;
   const lighting = createAquariumLighting({
     scene,
@@ -457,6 +471,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
       loadedSpecies = id;
       pickerLayout = null;
       holder.add(actor.object);
+      waterMedium.apply(actor.object);
       const center = previewBounds(actor.object, holder, new THREE.Quaternion()).getCenter(
         new THREE.Vector3(),
       );
@@ -919,6 +934,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     if (!active || document.hidden) return;
     const dt = Math.min(MAX_FRAME_SECONDS, timer.getDelta());
     elapsed += dt;
+    rayTime.value = elapsed;
     tank.update(elapsed);
     updatePet(dt);
     if (traveling && !browsing && !editing) {
@@ -933,6 +949,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     } else if (!traveling) scenery.rotation.y = 0;
     habitat.update(elapsed, traveling ? travelDistance : 0);
     lighting.update(dt, Date.now() + seaClockOffsetMs);
+    waterMedium.update(dt, waterViewFactor);
     const depthBlend = 1 - Math.exp(-dt * 0.3);
     scenery.position.y += (targetSeabedOffset - scenery.position.y) * depthBlend;
     seabed.position.y = scenery.position.y;
@@ -1041,7 +1058,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     tankView = 'front';
     controls.minPolarAngle = Math.PI * 0.34;
     controls.maxPolarAngle = Math.PI * 0.55;
-    scene.fog.density = WATER_FOG_DENSITY;
+    waterViewFactor = 1;
     for (const button of document.querySelectorAll('[data-tank-view]'))
       button.setAttribute('aria-pressed', 'false');
     if (editing && editingPanelId === 'preferences') {
@@ -1101,7 +1118,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     controls.minPolarAngle = 0.02;
     controls.maxDistance = Math.max(controls.maxDistance, pose.distance + 1);
     // 確認用の引いた視点では、距離に応じて霞を抑え、飾りを読み取りやすくする。
-    scene.fog.density = WATER_FOG_DENSITY * Math.min(1, DEFAULT_VIEW_DISTANCE / pose.distance);
+    waterViewFactor = Math.min(1, DEFAULT_VIEW_DISTANCE / pose.distance);
     controls.target.copy(pose.target);
     camera.position.copy(pose.position);
     controls.update();
@@ -1116,6 +1133,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
       matchMedia('(pointer: coarse)').matches,
     );
     renderer.setPixelRatio(quality.pixelRatio);
+    habitat.setCompact(quality.shadowSize <= 1024);
     if (sun.shadow.mapSize.x !== quality.shadowSize) {
       sun.shadow.mapSize.set(quality.shadowSize, quality.shadowSize);
       sun.shadow.map?.dispose();
@@ -1303,6 +1321,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
         group.position.set(pose.x, pose.y, pose.z);
         group.rotation.y = pose.heading;
         scene.add(group);
+        waterMedium.apply(group);
         let label = null;
         if (!other.wild) {
           label = document.createElement('span');
@@ -1359,6 +1378,8 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     tank.show(!browsing && !!config);
     habitat.set(value.sea, !config && !browsing);
     if (config) tank.set(config);
+    waterMedium.set(value.sea, !!config);
+    waterMedium.apply(scene);
     lighting.set(
       config?.light ?? 'auto',
       palette[0],
@@ -1472,7 +1493,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
       $('follow-pet').textContent = 'うちの子に寄る';
       controls.maxPolarAngle = Math.PI * 0.85;
       controls.maxDistance = 40;
-      scene.fog.density = WATER_FOG_DENSITY * 0.5;
+      waterViewFactor = 0.5;
       controls.target.copy(surfaceShips.focusPoint());
       const distance = Math.max(
         9,

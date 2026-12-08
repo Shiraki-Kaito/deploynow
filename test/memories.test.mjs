@@ -102,6 +102,23 @@ test('代表海域以外の外洋も発見を保存し、記念品を配置で�
   assert.equal(pet.home.decorations.length, 7);
   assert.equal(pet.memories.seas['太平洋'].discoveredAt, 20);
 });
+
+test('旧形式の出会いから相手名を復元し、移行済みの匿名表示も修復する', () => {
+  const pet = createPet('old-name', Date.now());
+  const event = {
+    type: 'encounter',
+    petId: 'friend',
+    at: 100,
+    text: 'ととと沖縄の海ですれ違いました。',
+  };
+  pet.history = [event];
+  delete pet.memories;
+  assert.equal(ensureMemories(pet).friends.friend.name, 'とと');
+  pet.memories.friends.friend.name = '海で出会った仲間';
+  delete pet.memories.legacyNamesRecovered;
+  assert.equal(ensureMemories(pet).friends.friend.name, 'とと');
+  assert.equal(pet.memories.friends.friend.count, 1);
+});
 test('同じ相手は1日以内は重複せず、翌日の再会で並泳相手になる', () => {
   const now = Date.now();
   const pet = createPet('one', now),

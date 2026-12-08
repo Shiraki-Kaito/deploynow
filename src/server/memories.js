@@ -1,10 +1,37 @@
 import { SEA_PLACES } from '../../public/js/world.js';
 import { DISCOVERIES } from '../../public/js/memory-catalog.js';
 
+function encounterName(event) {
+  if (event.petName) return event.petName;
+  // 旧記録には名前の独立欄がないため、保存済みの定型文から復元する。
+  const divider = event.text?.lastIndexOf('と') ?? -1;
+  return divider > 0 && /で(すれ違いました|出会いました|再会しました)。$/.test(event.text)
+    ? event.text.slice(0, divider)
+    : null;
+}
+
 // 有限の海・成長段階は永久保存。相手は受付上限500人、便りは最新20通に制限する。
 export function ensureMemories(pet) {
-  if (pet.memories) return pet.memories;
-  pet.memories = { seas: {}, friends: {}, milestones: {}, letters: [], readAt: 0, metrics: {} };
+  if (pet.memories) {
+    if (!pet.memories.legacyNamesRecovered) {
+      for (const event of [...pet.history].reverse()) {
+        const friend = pet.memories.friends[event.petId];
+        const name = event.type === 'encounter' && encounterName(event);
+        if (friend && name && friend.name === '海で出会った仲間') friend.name = name;
+      }
+      pet.memories.legacyNamesRecovered = true;
+    }
+    return pet.memories;
+  }
+  pet.memories = {
+    seas: {},
+    friends: {},
+    milestones: {},
+    letters: [],
+    readAt: 0,
+    metrics: {},
+    legacyNamesRecovered: true,
+  };
   for (const event of [...pet.history].reverse()) rememberEvent(pet, event, true);
   return pet.memories;
 }
@@ -35,7 +62,7 @@ export function rememberEvent(pet, event, migrating = false) {
       friend.count++;
       friend.lastAt = event.at;
     }
-    friend.name = event.petName || friend.name || '海で出会った仲間';
+    friend.name = encounterName(event) || friend.name || '海で出会った仲間';
   }
   if (!migrating && ['discovery', 'exploration', 'encounter'].includes(event.type)) {
     memory.letters.unshift({

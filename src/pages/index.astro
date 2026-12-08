@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="/care.css" />
     <link rel="stylesheet" href="/memory.css" />
     <link rel="stylesheet" href="/viewport.css" />
+    <link rel="stylesheet" href="/finishing.css" />
     <script is:inline type="importmap">
       {
         "imports": {
@@ -30,6 +31,17 @@
   </head>
   <body>
     <main id="ocean" aria-label="ペットが泳ぐ海"></main>
+    <aside id="network-notice" hidden aria-label="通信状態"><span id="network-message" role="status"></span><button id="network-retry" hidden>保存状態を確認</button></aside>
+    <aside id="first-steps" hidden aria-label="はじめの三歩">
+      <strong id="first-step-title" role="status"></strong><p id="first-step-text"></p>
+      <div><button id="first-step-skip">案内を終了</button><button id="first-step-next">次へ</button></div>
+    </aside>
+    <dialog id="arrival-dialog" aria-labelledby="arrival-title">
+      <div class="dialog-head"><h2 id="arrival-title">おかえりの便り</h2><button id="arrival-close" class="close" aria-label="便りを閉じる">×</button></div>
+      <figure id="arrival-figure" hidden><img id="arrival-photo" alt="" width="640" height="240" /><figcaption><a id="arrival-credit" target="_blank" rel="noopener noreferrer"></a></figcaption></figure>
+      <ul id="arrival-lines"></ul><p class="note">保存された旅の出来事です。写真は海域のイメージです。</p>
+      <button id="arrival-journal" class="save">旅の記録を読む</button>
+    </dialog>
     <div class="shade"></div>
     <header>
       <div>

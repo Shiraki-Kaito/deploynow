@@ -434,7 +434,7 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     const token = ++loadToken;
     $('retry').hidden = true;
     $('loading').classList.remove('hidden');
-    $('loading').querySelector('span').textContent = '海につながっています';
+    $('loading').querySelector('span').textContent = '海と生きものを準備しています…';
     try {
       const next = await loadActor(id);
       if (token !== loadToken) {

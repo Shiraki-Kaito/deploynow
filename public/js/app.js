@@ -1,3 +1,8 @@
+import { apiRequest } from './api-request.js';
+import { createArrivalUI } from './arrival-ui.js';
+import { createFirstSteps } from './first-steps.js';
+import { installQuietUI } from './quiet-ui.js';
+import { createConnectionUI } from './connection-ui.js';
 import { installViewportSizing } from './viewport.js';
 import { createMemoryUI } from './memory-ui.js';
 import { seaGeography } from './sea-geography.js';
@@ -30,6 +35,23 @@ let state = null,
   observing = false,
   pickerPet = null;
 const POLL_MS = 20000;
+const firstSteps = createFirstSteps({ showWorld: () => showScreen('world') });
+const arrivalUI = createArrivalUI({
+  getState: () => state,
+  showJournal: () => showScreen('history'),
+});
+const quietUI = installQuietUI({
+  canRest: () => !!state && screen === 'pet' && !choosing && !editing && !observing,
+});
+const connectionUI = createConnectionUI({
+  reconnect: async () => {
+    if (state) {
+      const before = state;
+      const result = await request('me');
+      if (state === before) await accept(result);
+    } else await accept(await request('session', 'POST', {}));
+  },
+});
 createOceanGuide({ getPet: () => state?.pet, species: SPECIES });
 const careUI = createCareUI({
   getState: () => state,
@@ -118,23 +140,7 @@ const homeUI = createHomeUI({
 async function request(action, method = 'GET', data) {
   if (data && ['pet', 'home', 'destination', 'return', 'care', 'memory'].includes(action))
     data = { ...data, expectedPetId: state?.pet.id };
-  const response = await fetch('/api/' + action, {
-    method,
-    headers: method === 'GET' ? {} : { 'Content-Type': 'application/json' },
-    body: data === undefined ? undefined : JSON.stringify(data),
-  });
-  let result;
-  try {
-    result = await response.json();
-  } catch {
-    throw new Error('海からの応答を読めませんでした。');
-  }
-  if (!response.ok) {
-    const error = new Error(result.error || '海につながりませんでした。');
-    error.status = response.status;
-    throw error;
-  }
-  return result;
+  return connectionUI.run(action, method, () => apiRequest(action, method, data));
 }
 function textElement(tag, text, className) {
   const element = document.createElement(tag);
@@ -173,7 +179,11 @@ async function accept(result) {
   }
   state = result;
   state.receivedAt = Date.now();
-  if (!ocean) ocean = createOcean($('ocean'), state.pet, careUI.record);
+  if (!ocean)
+    ocean = createOcean($('ocean'), state.pet, (kind) => {
+      careUI.record(kind);
+      firstSteps.action(kind);
+    });
   else if (!editing) await ocean.setPet(state.pet);
   syncOcean(true);
   globe?.update(state.pet, state.serverTime, state.neighbors);
@@ -182,6 +192,7 @@ async function accept(result) {
   updateDepartureButton();
   careUI.render();
   memoryUI.render();
+  arrivalUI.offer();
   memoryUI.visited();
   $('connection-status').textContent =
     state.storage === 'file' ? 'このパソコンの海 · ドラッグで見回す' : '旅は画面を閉じても続きます';
@@ -219,6 +230,8 @@ function updateJourney() {
 }
 async function connect() {
   $('retry').hidden = true;
+  $('loading').classList.remove('hidden');
+  $('loading').querySelector('span').textContent = 'うちの子の記録を読み込んでいます…';
   try {
     await accept(await request('session', 'POST', {}));
     if (!state.pet.onboardingComplete) openPicker(state.pet);
@@ -408,6 +421,7 @@ $('pet-form').addEventListener('submit', async (event) => {
   $('pet-form').inert = true;
   $('pet-form').setAttribute('aria-busy', 'true');
   const saveLabel = $('save').textContent;
+  const firstWelcome = !state.pet.onboardingComplete;
   $('save').textContent = '保存しています…';
   $('save').disabled = true;
   $('save-error').textContent = '';
@@ -417,6 +431,7 @@ $('pet-form').addEventListener('submit', async (event) => {
     await accept(result);
     $('preferences').close();
     ocean.tell('うちの子の姿を覚えました。');
+    if (firstWelcome) firstSteps.start(state.pet);
   } catch (error) {
     $('save-error').textContent = error.message;
   } finally {
@@ -429,6 +444,7 @@ $('pet-form').addEventListener('submit', async (event) => {
   }
 });
 async function showScreen(value) {
+  quietUI.wake();
   if (observing) setObservation(false);
   const openingAlbum = value === 'history' && screen !== 'history';
   screen = value;
@@ -447,7 +463,7 @@ async function showScreen(value) {
     else $('nav-' + id).removeAttribute('aria-current');
   }
   if (value === 'world') {
-    $('world-error').textContent = '';
+    $('world-error').textContent = '海の地図を準備しています…';
     try {
       if (!globePromise)
         globePromise = createGlobe($('globe'), (selection) => {
@@ -465,6 +481,7 @@ async function showScreen(value) {
             selection.label + 'を選択中。お出かけ先か水槽の場所にできます。';
         });
       globe = await globePromise;
+      $('world-error').textContent = '';
       globe.update(state.pet, state.serverTime + Date.now() - state.receivedAt, state.neighbors);
       globe.show(screen === 'world');
       globe.focus();

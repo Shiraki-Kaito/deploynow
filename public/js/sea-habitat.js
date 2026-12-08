@@ -99,6 +99,7 @@ function createHabitatTile(scene, hasWreck, index, library) {
     setCompact(value) {
       discoveries.setCompact(value);
       details.setCompact(value);
+      relief.setCompact(value);
     },
     feature() {
       if (wreck.visible) return { x: wreck.position.x, z: wreck.position.z, kind: 'wreck' };

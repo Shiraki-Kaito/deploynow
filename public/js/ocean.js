@@ -251,38 +251,11 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     [1.8, 0.8, 0.65],
   ])
     rock(x, z, size);
-  const weeds = [];
-  const weedMaterials = [0x377e74, 0x3a9a87, 0x589c83].map(
-    (color) => new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 0.9 }),
-  );
-  for (let i = 0; i < 55; i++) {
-    const side = i % 2 === 0 ? -1 : 1;
-    const x = side * (2.8 + Math.random() * 8),
-      z = -Math.random() * 18 + 2;
-    const group = new THREE.Group();
-    group.position.set(x, -1.65, z);
-    const height = 0.6 + Math.random() * 2.6;
-    const stalk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.018, 0.03, height, 5),
-      weedMaterials[i % 3],
-    );
-    stalk.position.y = height / 2;
-    group.add(stalk);
-    for (let j = 1; j < 6; j++) {
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 4), weedMaterials[i % 3]);
-      leaf.scale.set(0.11, height * 0.14, 0.022);
-      leaf.position.set(j % 2 ? 0.1 : -0.1, (height * j) / 6, 0);
-      leaf.rotation.z = j % 2 ? -0.6 : 0.6;
-      group.add(leaf);
-    }
-    group.rotation.y = Math.random() * Math.PI;
-    scene.add(group);
-    weeds.push({ group, phase: Math.random() * 6 });
-  }
   // 水面の揺れで明暗がほどける光芒と微粒子で、水柱の奥行きを出す。
   const rayStrength = { value: 1 };
   const rayTime = { value: 0 };
-  const driftingScenery = [...rocks, ...weeds.map((weed) => weed.group)];
+  // 海藻は海域別の詳細群落に統一し、旧簡易モデルの重複描画を避ける。
+  const driftingScenery = rocks;
   for (const mesh of driftingScenery) {
     mesh.userData.travelOriginZ = mesh.position.z;
     scenery.add(mesh);
@@ -1033,10 +1006,6 @@ export function createOcean(container, initialPet, onCare = () => {}) {
     const flow = environment?.current;
     particles.position.x = Math.sin(elapsed * 0.1) * (flow?.east || 0.2) * 0.5;
     particles.position.y = Math.sin(elapsed * 0.08) * (flow?.north || 0) * 0.3;
-    for (const weed of weeds)
-      weed.group.rotation.z =
-        Math.sin(elapsed * 0.65 + weed.phase) *
-        (0.085 + (environment?.current?.strength || 0) * 0.07);
     for (let i = 2; i < particlePositions.length; i += 3)
       particlePositions[i] = traveling
         ? wrapTravelDepth(
@@ -1402,17 +1371,6 @@ export function createOcean(container, initialPet, onCare = () => {}) {
       rock.visible = !config;
       // 旅先の岩は背景専用。大きな魚が泳ぐ中央を空ける。
       rock.position.x = Math.sign(rock.position.x) * Math.max(7.5, Math.abs(rock.position.x));
-    }
-    for (const [index, weed] of weeds.entries()) {
-      weed.group.visible =
-        !config &&
-        !traveling &&
-        (value.sea.biome === 'kelp' ||
-          (value.sea.biome === 'reef' && index < 12) ||
-          value.sea.id === 'sargasso');
-      weed.group.position.x =
-        Math.sign(weed.group.position.x) * Math.max(7.5, Math.abs(weed.group.position.x));
-      weed.group.scale.y = value.sea.biome === 'kelp' ? 1.5 : 0.75;
     }
   }
   async function setPet(value) {

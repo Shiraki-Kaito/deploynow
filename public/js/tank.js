@@ -1,3 +1,4 @@
+import { plantSwayMaterial } from './plant-sway.js';
 import { enableSceneryShadows } from './ocean-shadows.js';
 import { naturalSurface, erodedRockGeometry } from './natural-surfaces.js';
 import * as THREE from 'three';
@@ -19,7 +20,7 @@ function mergeStaticParts(group, material) {
   group.add(new THREE.Mesh(merged, material));
 }
 
-function ornament(type) {
+function ornament(type, swayTime) {
   const group = new THREE.Group();
   const material = new THREE.MeshStandardMaterial({
     color: DECOR_TYPES[type].materialColor,
@@ -28,6 +29,7 @@ function ornament(type) {
     side: THREE.DoubleSide,
   });
   naturalSurface(material, type);
+  const plantDepth = type === 'kelp' ? plantSwayMaterial(material, swayTime, 1.5, 0.13) : null;
   const add = (geometry, position, scale, rotation = 0) => {
     // 素材内の穏やかな明暗を頂点色で付け、均一なプラスチック感を抑える。
     const positions = geometry.attributes.position,
@@ -127,8 +129,9 @@ function ornament(type) {
       // 揺れの支点を葉の中心ではなく、砂に付いた根元へ移す。
       geometry.translate(0, height / 2, 0);
       const blade = add(geometry, [(i - 2) * 0.09, 0, Math.sin(i) * 0.1], [1, 1, 1], (i - 2) * 0.1);
-      blade.userData.sway = i * 1.7;
-      blade.userData.baseAngle = blade.rotation.z;
+      blade.customDepthMaterial = plantDepth;
+      geometry.computeBoundingSphere();
+      geometry.boundingSphere.radius += 0.3;
     }
   }
   if (type !== 'kelp') mergeStaticParts(group, material);
@@ -171,6 +174,7 @@ export function createTank(scene, options = {}) {
   root.add(frame);
   frame.visible = options.frame !== false;
   const objects = new Map();
+  const swayTime = { value: 0 };
   let selectedId = null;
   const ringPoints = Array.from(
     { length: 64 },
@@ -205,6 +209,7 @@ export function createTank(scene, options = {}) {
     object.traverse((part) => {
       part.geometry?.dispose();
       if (part.material) materials.add(part.material);
+      if (part.customDepthMaterial) materials.add(part.customDepthMaterial);
     });
     for (const material of materials) {
       material.map?.dispose();
@@ -256,7 +261,7 @@ export function createTank(scene, options = {}) {
           object = null;
         }
         if (!object) {
-          object = ornament(item.type);
+          object = ornament(item.type, swayTime);
           object.userData.type = item.type;
           object.userData.decorationId = item.id;
           objects.set(item.id, object);
@@ -273,12 +278,7 @@ export function createTank(scene, options = {}) {
       updateSelection();
     },
     update(seconds) {
-      for (const object of objects.values())
-        object.traverse((part) => {
-          if (part.userData.sway !== undefined)
-            part.rotation.z =
-              part.userData.baseAngle + Math.sin(seconds * 0.9 + part.userData.sway) * 0.07;
-        });
+      swayTime.value = seconds;
     },
     show(value) {
       root.visible = value;

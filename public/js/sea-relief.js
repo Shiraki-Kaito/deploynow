@@ -1,3 +1,4 @@
+import { applyPlantSway } from './plant-sway.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { erodedRockGeometry, naturalSurface } from './natural-surfaces.js';
@@ -59,24 +60,18 @@ export function createSeaRelief(parent, tileIndex) {
   const programKey = material.customProgramCacheKey();
   material.onBeforeCompile = (shader) => {
     compile(shader);
-    shader.uniforms.kelpTime = time;
-    shader.vertexShader =
-      'uniform float kelpTime;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-      float heightRatio=max(position.y,0.)/4.;
-      transformed.x+=sin(kelpTime*.6+instanceMatrix[3].z*.5+position.y*.8)*heightRatio*heightRatio*.45;
-      transformed.z+=cos(kelpTime*.4+instanceMatrix[3].x)*heightRatio*.15;`,
-      );
+    applyPlantSway(shader, time, 4, 0.36);
   };
   material.customProgramCacheKey = () => programKey + '-kelp-canopy';
+  let compact = false,
+    currentSea;
   const plants = new THREE.InstancedMesh(kelpGeometry(), material, 48);
   plants.name = 'kelp-canopy';
   plants.receiveShadow = true;
   root.add(rocks, plants);
   return {
     set(sea) {
+      currentSea = sea;
       const p = seaProfile(sea),
         transform = new THREE.Object3D();
       rocks.material.color.setHex(p.rock);
@@ -91,6 +86,7 @@ export function createSeaRelief(parent, tileIndex) {
       }
       const floating = p.vegetation === 'floating';
       plants.count = p.vegetation === 'kelp' ? 48 : floating ? 36 : 0;
+      if (compact) plants.count = Math.ceil(plants.count * 0.65);
       plants.visible = plants.count > 0;
       for (let i = 0; i < plants.count; i++) {
         transform.position.set(
@@ -107,7 +103,13 @@ export function createSeaRelief(parent, tileIndex) {
       for (const mesh of [rocks, plants]) {
         mesh.instanceMatrix.needsUpdate = true;
         mesh.computeBoundingSphere();
+        if (mesh === plants) mesh.boundingSphere.radius += 0.65;
       }
+    },
+    setCompact(value) {
+      if (compact === value) return;
+      compact = value;
+      if (currentSea) this.set(currentSea);
     },
     update(seconds) {
       time.value = seconds;

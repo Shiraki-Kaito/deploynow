@@ -139,7 +139,7 @@ test('選択の輪は移動と削除に追従し、接地影のテクスチャ�
   assert.ok(textures > 0);
 });
 
-test('海藻は揺れても各葉の根元が砂から動かない', () => {
+test('海藻の基点は砂に固定し、可視材質と影へ同じ時刻を渡す', () => {
   const scene = new THREE.Scene(),
     tank = createTank(scene);
   tank.set({ decorations: [{ id: 'kelp', type: 'kelp', x: 1, z: -2, scale: 1.8, rotation: 125 }] });
@@ -148,7 +148,14 @@ test('海藻は揺れても各葉の根元が砂から動かない', () => {
     tank.update(time);
     scene.updateMatrixWorld(true);
     scene.traverse((part) => {
-      if (part.userData.sway === undefined) return;
+      if (!part.customDepthMaterial) return;
+      const surfaceShader = { uniforms: {}, ...THREE.ShaderLib.standard };
+      surfaceShader.uniforms = {};
+      const depthShader = { uniforms: {}, vertexShader: THREE.ShaderLib.depth.vertexShader };
+      part.material.onBeforeCompile(surfaceShader);
+      part.customDepthMaterial.onBeforeCompile(depthShader);
+      assert.equal(surfaceShader.uniforms.plantTime.value, time);
+      assert.equal(surfaceShader.uniforms.plantTime, depthShader.uniforms.plantTime);
       const vertices = part.geometry.attributes.position;
       for (let i = 0; i < vertices.count; i++) {
         if (Math.abs(vertices.getY(i)) > 1e-6) continue;

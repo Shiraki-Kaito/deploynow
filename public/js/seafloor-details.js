@@ -1,3 +1,4 @@
+import { applyPlantSway } from './plant-sway.js';
 import { seabedHeight } from './seabed-height.js';
 import { seaProfile } from './sea-profiles.js';
 import * as THREE from 'three';
@@ -156,6 +157,8 @@ export function createSeafloorDetails(parent, seed = 1) {
   const swayTime = { value: 0 };
   let compact = false,
     currentSea;
+  let groundDirty = true;
+  const previousGroundMatrix = new THREE.Matrix4();
   const groundMatrix = new THREE.Matrix4(),
     worldPoint = new THREE.Vector3();
   const rand = randomSequence(seed + 73),
@@ -187,16 +190,7 @@ export function createSeafloorDetails(parent, seed = 1) {
         key = material.customProgramCacheKey();
       material.onBeforeCompile = (shader) => {
         compile(shader);
-        shader.uniforms.swayTime = swayTime;
-        shader.vertexShader =
-          'uniform float swayTime;\n' +
-          shader.vertexShader.replace(
-            '#include <begin_vertex>',
-            `#include <begin_vertex>
-          float bend=pow(max(position.y,0.),1.5)*.06;
-          transformed.x+=sin(swayTime*.85+instanceMatrix[3].x*.4+position.y*2.)*bend;
-          transformed.z+=cos(swayTime*.65+instanceMatrix[3].z*.3)*bend*.5;`,
-          );
+        applyPlantSway(shader, swayTime, 1, 0.09);
       };
       material.customProgramCacheKey = () => key + '-rooted-grass';
     }
@@ -229,6 +223,9 @@ export function createSeafloorDetails(parent, seed = 1) {
     update(seconds) {
       swayTime.value = seconds;
       root.updateWorldMatrix(true, false);
+      if (!groundDirty && previousGroundMatrix.equals(root.matrixWorld)) return;
+      previousGroundMatrix.copy(root.matrixWorld);
+      groundDirty = false;
       for (const { mesh } of entries) {
         if (!mesh.visible) continue;
         for (let i = 0; i < mesh.count; i++) {
@@ -243,6 +240,7 @@ export function createSeafloorDetails(parent, seed = 1) {
     },
     set(sea) {
       currentSea = sea;
+      groundDirty = true;
       if (typeof sea === 'string') {
         for (const { mesh, biomes } of entries) mesh.visible = biomes.includes(sea);
         return;
@@ -276,6 +274,7 @@ export function createSeafloorDetails(parent, seed = 1) {
       });
     },
     setCompact(value) {
+      if (compact === value) return;
       compact = value;
       if (currentSea) this.set(currentSea);
     },

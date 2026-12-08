@@ -10,13 +10,13 @@ float marineNoise(vec3 p) {
 float marineGrain(vec3 p) { return .57*marineNoise(p)+.28*marineNoise(p*2.03)+.15*marineNoise(p*4.07); }
 `;
 const patterns = {
-  rock: 'marineGrain(p*7.)*.55 + marineNoise(vec3(p.x*4., p.y*28.+marineNoise(p*3.)*4., p.z*4.))*.25 + .2*marineNoise(p*85.)',
+  rock: 'marineGrain(p*7.)*.55 + marineNoise(vec3(p.x*4., p.y*28.+marineNoise(p*3.)*4., p.z*4.))*.25 + .2*marineFilteredNoise(p*85.)',
   wood: 'marineGrain(vec3(p.x*28.,p.y*28.,p.z*1.8))*.7 + .3*pow(abs(sin(p.x*72.+marineNoise(p*2.)*5.)),8.)',
-  brain: '.5+.38*sin(p.x*32.+sin(p.z*21.+sin(p.y*16.))*2.6+p.y*20.)+.12*marineNoise(p*90.)',
-  coral: 'marineGrain(p*18.)*.45 + .55*smoothstep(.3,.65,marineNoise(p*85.))',
+  brain: '.5+.38*sin(p.x*32.+sin(p.z*21.+sin(p.y*16.))*2.6+p.y*20.)+.12*marineFilteredNoise(p*90.)',
+  coral: 'marineGrain(p*18.)*.45 + .55*smoothstep(.3,.65,marineFilteredNoise(p*85.))',
   kelp: '.45+.12*sin(p.x*120.+p.y*4.)+.43*marineGrain(p*15.)',
   shell: '.45+.25*sin(p.z*85.+sin(p.x*12.))+.3*marineGrain(p*35.)',
-  soft: 'marineGrain(p*38.)*.7+.3*marineNoise(p*85.)',
+  soft: 'marineGrain(p*38.)*.7+.3*marineFilteredNoise(p*85.)',
   rust: '.65*marineGrain(p*18.)+.35*pow(marineNoise(p*55.),2.)',
   ceramic: '.94*marineGrain(p*23.)+.06*sin(p.y*95.)',
   concrete: '.6*marineGrain(p*16.)+.4*marineNoise(p*100.)',
@@ -24,7 +24,7 @@ const patterns = {
 /** UVの継ぎ目に依存しない地層・木目・ポリプ・葉脈の色と微細な凹凸。画像資源を持たない。 */
 export function naturalSurface(material, kind) {
   const pattern = patterns[kind] ?? patterns.rock;
-  const bump = kind === 'brain' ? 0.018 : kind === 'rock' ? 0.035 : kind === 'wood' ? 0.018 : 0.006;
+  const bump = kind === 'brain' ? 0.012 : kind === 'rock' ? 0.018 : kind === 'wood' ? 0.018 : 0.004;
   material.onBeforeCompile = (shader) => {
     shader.vertexShader =
       'varying vec3 marinePosition;\n' +
@@ -35,6 +35,11 @@ export function naturalSurface(material, kind) {
     shader.fragmentShader =
       'varying vec3 marinePosition;\n' +
       surfaceNoise +
+      `float marineFilteredNoise(vec3 p) {
+        float footprint=max(length(dFdx(p)),length(dFdy(p)));
+        // 画素より細かい凹凸は平均色へ戻し、遠景や小画面でちらつかせない。
+        return mix(marineNoise(p),.5,smoothstep(.35,1.5,footprint));
+      }\n` +
       `\nfloat marineRelief(vec3 p) { return ${pattern}; }\n` +
       shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader
@@ -42,13 +47,13 @@ export function naturalSurface(material, kind) {
         '#include <color_fragment>',
         `#include <color_fragment>
       float relief=marineRelief(marinePosition);
-      diffuseColor.rgb *= mix(vec3(.51,.54,.49),vec3(1.12,1.07,.96),relief);
+      diffuseColor.rgb *= mix(vec3(.66,.68,.62),vec3(1.07,1.04,.98),relief);
       ${
         kind === 'rock'
           ? `
       float deposit=marineGrain(marinePosition*2.8);
       float fissure=1.-smoothstep(.025,.085,abs(marineNoise(marinePosition*5.)-.48));
-      diffuseColor.rgb *= 1.-fissure*.24;
+      diffuseColor.rgb *= 1.-fissure*.16;
       diffuseColor.rgb = mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.65,.81,.54),smoothstep(.52,.72,deposit)*.65);
       `
           : ''
@@ -70,7 +75,7 @@ export function naturalSurface(material, kind) {
     `,
       );
   };
-  material.customProgramCacheKey = () => `marine-surface-${kind}-2`;
+  material.customProgramCacheKey = () => `marine-surface-${kind}-3`;
   return material;
 }
 

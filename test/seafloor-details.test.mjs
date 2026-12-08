@@ -46,3 +46,22 @@ test('移動・回転・潜水した景観でも小物の根元が海底に追�
   }
   details.dispose();
 });
+
+test('静止中は海底の行列を再転送せず、移動後と配置変更後に更新する', () => {
+  const parent = new THREE.Group(),
+    details = createSeafloorDetails(parent);
+  details.set(SEA_PLACES.find((sea) => sea.id === 'okinawa'));
+  details.update(0);
+  const mesh = parent.children[0].children[0];
+  const version = mesh.instanceMatrix.version;
+  details.update(1);
+  assert.equal(mesh.instanceMatrix.version, version);
+  parent.position.z += 1;
+  details.update(2);
+  assert.ok(mesh.instanceMatrix.version > version);
+  const moved = mesh.instanceMatrix.version;
+  details.setCompact(true);
+  details.update(3);
+  assert.ok(mesh.instanceMatrix.version > moved);
+  details.dispose();
+});

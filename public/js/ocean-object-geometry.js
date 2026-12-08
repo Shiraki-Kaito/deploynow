@@ -674,8 +674,15 @@ function rockArch(a) {
     const x = p.getX(i),
       y = p.getY(i),
       z = p.getZ(i);
-    const rough = 1 + 0.045 * Math.sin(x * 7 + z * 5) * Math.cos(y * 9);
-    p.setXYZ(i, x * rough, y * rough, z * rough * 1.5);
+    // 上部を扁平にし、左右で厚みと侵食量を変える。均一な半円の輪郭を残さない。
+    const rough = 1 + 0.1 * Math.sin(x * 5 + z * 3) * Math.cos(y * 6);
+    const strata = 0.055 * Math.sin(y * 17 + x * 2);
+    p.setXYZ(
+      i,
+      x * rough + 0.13 * y,
+      y * (0.76 + 0.07 * Math.sin(x * 2.3)) + strata,
+      z * (1.5 + 0.28 * Math.sin(x * 2 + y)) * rough,
+    );
   }
   geometry.computeVertexNormals();
   a.add(geometry, [0, 0.35, 0]);

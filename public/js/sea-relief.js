@@ -41,7 +41,7 @@ export function createSeaRelief(parent, tileIndex) {
   root.name = 'sea-relief';
   parent.add(root);
   const rocks = new THREE.InstancedMesh(
-    erodedRockGeometry(7),
+    erodedRockGeometry(7, tileIndex * 1.7),
     naturalSurface(new THREE.MeshStandardMaterial({ roughness: 0.98 }), 'rock'),
     24,
   );

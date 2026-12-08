@@ -65,3 +65,18 @@ test('静止中は海底の行列を再転送せず、移動後と配置変更�
   assert.ok(mesh.instanceMatrix.version > moved);
   details.dispose();
 });
+
+test('軽量表示は小片の影だけを省き、通常表示で元へ戻す', () => {
+  const parent = new THREE.Group(),
+    details = createSeafloorDetails(parent);
+  details.set(SEA_PLACES.find((sea) => sea.id === 'okinawa'));
+  const meshes = parent.children[0].children;
+  details.setCompact(true);
+  assert.equal(meshes.find((mesh) => mesh.name === 'pebbles').castShadow, false);
+  assert.equal(meshes.find((mesh) => mesh.name === 'shells').castShadow, false);
+  assert.equal(meshes.find((mesh) => mesh.name === 'plate-coral').castShadow, true);
+  details.setCompact(false);
+  assert.equal(meshes.find((mesh) => mesh.name === 'pebbles').castShadow, true);
+  assert.equal(meshes.find((mesh) => mesh.name === 'seagrass').castShadow, false);
+  details.dispose();
+});

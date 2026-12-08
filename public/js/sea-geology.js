@@ -37,7 +37,10 @@ function coastalWallGeometry() {
   for (let i = 0; i < p.count; i++) {
     const z = p.getX(i),
       height = p.getY(i) + 4.5;
-    const strata = 0.22 * Math.sin(height * 3.6) + 0.12 * Math.sin(height * 9.2);
+    // 地層の間隔・強さを場所でずらし、均一な横縞の壁に見せない。
+    const phase = 0.7 * Math.sin((z * Math.PI) / 6) + 0.25 * Math.sin((z * Math.PI) / 3);
+    const strata =
+      0.095 * Math.sin(height * 3.6 + phase) + 0.045 * Math.sin(height * 9.2 + phase * 2);
     const folds =
       0.65 * Math.sin((z * Math.PI) / 6) + 0.28 * Math.cos((z * Math.PI) / 3 + height * 0.7);
     const crest = 1 + 0.1 * Math.sin((z * Math.PI) / 6) + 0.04 * Math.cos((z * Math.PI) / 3);
@@ -58,7 +61,7 @@ export function createSeaGeology(parent, tileIndex) {
   wall.castShadow = true;
   wall.receiveShadow = true;
   root.add(wall);
-  const cliffs = new THREE.InstancedMesh(erodedRockGeometry(8), material, 12);
+  const cliffs = new THREE.InstancedMesh(erodedRockGeometry(8, tileIndex * 1.3), material, 12);
   cliffs.name = 'coastal-cliffs';
   cliffs.castShadow = true;
   cliffs.receiveShadow = true;

@@ -159,8 +159,6 @@ export function createSeafloorDetails(parent, seed = 1) {
     currentSea;
   let groundDirty = true;
   const previousGroundMatrix = new THREE.Matrix4();
-  const groundMatrix = new THREE.Matrix4(),
-    worldPoint = new THREE.Vector3();
   const rand = randomSequence(seed + 73),
     entries = [];
   const definitions = [
@@ -212,7 +210,15 @@ export function createSeafloorDetails(parent, seed = 1) {
       transform.rotation.set(0, rand() * Math.PI * 2, 0);
       transform.updateMatrix();
       mesh.setMatrixAt(i, transform.matrix);
-      mesh.setColorAt(i, new THREE.Color().setScalar(0.75 + rand() * 0.3));
+      const shade = 0.78 + rand() * 0.25;
+      mesh.setColorAt(
+        i,
+        new THREE.Color().setRGB(
+          shade,
+          shade * (0.93 + rand() * 0.09),
+          shade * (0.88 + rand() * 0.12),
+        ),
+      );
     }
     mesh.computeBoundingSphere();
     mesh.boundingSphere.radius += GROUND_BOUNDS_MARGIN;
@@ -228,12 +234,17 @@ export function createSeafloorDetails(parent, seed = 1) {
       groundDirty = false;
       for (const { mesh } of entries) {
         if (!mesh.visible) continue;
+        const instances = mesh.instanceMatrix.array,
+          world = root.matrixWorld.elements;
         for (let i = 0; i < mesh.count; i++) {
-          mesh.getMatrixAt(i, groundMatrix);
-          worldPoint.setFromMatrixPosition(groundMatrix).applyMatrix4(root.matrixWorld);
-          // 親の潜水深度は継承し、砂丘の高さだけを海底と共有する。
-          groundMatrix.elements[13] = seabedHeight(worldPoint.x, worldPoint.z) - GROUND_EMBED_DEPTH;
-          mesh.setMatrixAt(i, groundMatrix);
+          const offset = i * 16,
+            x = instances[offset + 12],
+            y = instances[offset + 13],
+            z = instances[offset + 14];
+          const worldX = world[0] * x + world[4] * y + world[8] * z + world[12];
+          const worldZ = world[2] * x + world[6] * y + world[10] * z + world[14];
+          // 移動中も高さだけを更新し、全16成分のコピーを各小物に繰り返さない。
+          instances[offset + 13] = seabedHeight(worldX, worldZ) - GROUND_EMBED_DEPTH;
         }
         mesh.instanceMatrix.needsUpdate = true;
       }
@@ -252,6 +263,8 @@ export function createSeafloorDetails(parent, seed = 1) {
           Math.round(profile.density[index] * (compact ? 1 : FULL_DENSITY_MULTIPLIER)),
         );
         mesh.visible = mesh.count > 0;
+        // 小片の影は小画面で判別しにくい。岩棚・サンゴの大きな影を優先する。
+        mesh.castShadow = index !== 5 && (!compact || index > 1);
         // 航路内は海底すれすれの小片だけにし、魚の遊泳空間を確保する。
         if (index <= 1 || index === 5) {
           const random = randomSequence(seed + index * 109 + 31);

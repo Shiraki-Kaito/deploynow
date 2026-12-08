@@ -80,7 +80,7 @@ export function naturalSurface(material, kind) {
 }
 
 /** 浸食された不規則な岩。共通頂点を共有して三角面の陰影を消す。 */
-export function erodedRockGeometry(detail = 10) {
+export function erodedRockGeometry(detail = 10, variation = 0) {
   const source = new THREE.IcosahedronGeometry(1, detail);
   const positions = source.attributes.position;
   for (let i = 0; i < positions.count; i++) {
@@ -89,7 +89,9 @@ export function erodedRockGeometry(detail = 10) {
       z = positions.getZ(i);
     const erosion =
       0.86 +
-      0.14 * Math.sin(x * 4.3 + z * 2.8) * Math.cos(y * 5.1 - z * 1.9) +
+      0.14 *
+        Math.sin(x * 4.3 + z * 2.8 + variation) *
+        Math.cos(y * 5.1 - z * 1.9 + variation * 0.7) +
       0.045 * Math.sin(x * 13 + y * 9) * Math.cos(z * 11) -
       0.055 * Math.exp(-Math.pow((y + 0.22 * Math.sin(x * 3 + z)) * 22, 2));
     positions.setXYZ(i, x * erosion, Math.max(-0.66, y * erosion), z * erosion);

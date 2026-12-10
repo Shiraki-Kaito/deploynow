@@ -6,7 +6,7 @@
 
 ![尾びれを動かし、岩や沈没船のある海を泳ぐツマグロ。実画面のループGIF](docs/images/ocean-swimming.gif)
 
-実画面の遊泳シーン（約14秒・容量を抑えるためコマ数を削減）。[静止画で見る](docs/images/ocean-journey.jpg)
+実画面の遊泳シーン　[静止画で見る](docs/images/ocean-journey.jpg)
 
 ## どんな作品？
 

@@ -2,7 +2,9 @@
 
 **自分だけの一匹を育て、世界の海を旅する姿を見守る3Dペット水族館。**
 
-![海藻や岩、海底の遺物が広がる海を泳ぐツマグロ。観賞モードの実画面](docs/images/ocean-journey.jpg)
+![尾びれを動かし、岩や沈没船のある海を泳ぐツマグロ。実画面を撮影した約14秒のループGIF](docs/images/ocean-swimming.gif)
+
+旅先を泳ぐ実画面（約14秒・音声なし）。GIFは容量を抑えるためコマ数を減らしています。[静止画で見る](docs/images/ocean-journey.jpg)
 
 [公開アプリを体験する](https://uminoco-shiraki.lolipop-now.app/) · [検証・改善の記録](docs/STATUS.md) · [公開環境の構成](docs/DEPLOY.md)
 
